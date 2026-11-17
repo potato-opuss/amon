@@ -24,6 +24,7 @@ import { downloadText, productsToCsv } from './csv.js';
 import { openBulkImport } from './bulk-import.js';
 import { openOnboarding } from './onboarding.js';
 import { initEyeTracking } from './eye.js';
+import { closeHelp } from './help.js';
 import * as dashboardView from './views/dashboard.js';
 import * as productsView from './views/products.js';
 import * as reportView from './views/report.js';
@@ -34,6 +35,7 @@ const loaded = loadState();
 let state = loaded.state;
 let warning = loaded.warning;
 let onboardingOpen = false;
+let offline = false;
 
 const viewRenderers = {
   dashboard: dashboardView.render,
@@ -115,6 +117,7 @@ function renderError(t) {
 }
 
 function render({ focusMain = false, focusSelector = null } = {}) {
+  closeHelp({ restore: false });
   applyDocument();
   const t = translator();
   const ctx = buildContext();
@@ -131,6 +134,7 @@ function render({ focusMain = false, focusSelector = null } = {}) {
     theme: state.settings.theme,
     language: state.settings.language,
     warning,
+    offline,
   });
   document.getElementById('app').replaceChildren(shell);
   if (focusMain) {
@@ -148,7 +152,7 @@ function onHashChange() {
   render({ focusMain: true });
 }
 
-function openEditor(product = null) {
+function openEditor(product = null, draft = null) {
   const t = translator();
   if (!product && state.products.length >= LIMITS.maxProducts) {
     showToast(t('productForm.maxProducts', { count: LIMITS.maxProducts }), { type: 'error' });
@@ -159,6 +163,7 @@ function openEditor(product = null) {
     language: state.settings.language,
     state,
     product,
+    draft,
     closeLabel: t('common.close'),
     onSubmit: (payload) => {
       const result = product
@@ -528,29 +533,42 @@ function markOnboardingComplete() {
   if (!persist()) storageToast(translator());
 }
 
-function showOnboardingIfNeeded() {
-  if (onboardingOpen || state.settings.onboardingComplete) return;
+function launchOnboarding() {
+  if (onboardingOpen) return;
   onboardingOpen = true;
   try {
     openOnboarding({
       t: translator(),
+      language: state.settings.language,
+      state,
       onSkip: () => {
         onboardingOpen = false;
         markOnboardingComplete();
       },
-      onAddProduct: () => {
+      onCompact: () => {
         onboardingOpen = false;
         markOnboardingComplete();
         openEditor();
       },
+      onComplete: (draft) => {
+        onboardingOpen = false;
+        markOnboardingComplete();
+        openEditor(null, draft);
+      },
       onDemo: () => {
         onboardingOpen = false;
+        markOnboardingComplete();
         loadDemo();
       },
     });
   } catch {
     onboardingOpen = false;
   }
+}
+
+function showOnboardingIfNeeded() {
+  if (onboardingOpen || state.settings.onboardingComplete) return;
+  launchOnboarding();
 }
 
 function setupServiceWorker() {
@@ -644,6 +662,8 @@ document.addEventListener('click', (event) => {
     resetAllData();
   } else if (action === 'print-report') {
     window.print();
+  } else if (action === 'replay-wizard') {
+    launchOnboarding();
   }
 });
 
@@ -670,7 +690,18 @@ document.addEventListener('change', (event) => {
 
 window.addEventListener('hashchange', onHashChange);
 
+function syncConnection() {
+  const next = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (next === offline) return;
+  offline = next;
+  render();
+}
+
+window.addEventListener('online', syncConnection);
+window.addEventListener('offline', syncConnection);
+
 try {
+  offline = typeof navigator !== 'undefined' && navigator.onLine === false;
   initEyeTracking();
   render({ focusMain: true });
   setupServiceWorker();

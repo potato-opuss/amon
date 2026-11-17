@@ -4,6 +4,8 @@ import { button, emptyState, iconButton, pageHeader, statusBadge } from '../ui.j
 import { productRows } from '../analytics.js';
 import { computeProfit } from '../profit.js';
 import { localeFor } from '../format.js';
+import { productWarnings } from '../calculators.js';
+import { resultCallout, warningHints } from '../product-insights.js';
 
 const filters = {
   query: '',
@@ -193,6 +195,15 @@ function productCard(ctx, row) {
       ]),
       statusBadge(ctx.percent(metrics.margin), marginTone, 'margin-badge'),
     ]),
+    resultCallout({
+      t: ctx.t,
+      metrics,
+      money: ctx.money,
+      number: ctx.number,
+      units: product.units,
+      showMonthly: false,
+    }),
+    warningHints(productWarnings(product), ctx.t),
     el('div', { class: 'product-metrics' }, [
       metric(ctx.t('products.breakEven'), metrics.breakEvenPrice === null
         ? ctx.t('common.notAvailable') : ctx.money(metrics.breakEvenPrice)),

@@ -5,6 +5,7 @@ import { el } from '../dom.js';
 import { icon } from '../icons.js';
 import { parseDecimal, parsePercentField } from '../numbers.js';
 import { button, pageHeader } from '../ui.js';
+import { helpButton } from '../help.js';
 import { currencyName, formatEditableNumber, languageName } from '../format.js';
 
 function fieldError(id) {
@@ -16,11 +17,12 @@ function fieldError(id) {
   });
 }
 
-function field({ label, input, hint = null, error = null, optional = null }) {
+function field({ label, input, hint = null, error = null, optional = null, help = null }) {
   return el('div', { class: 'field' }, [
     el('div', { class: 'field-label-row' }, [
       el('label', { class: 'field-label', attrs: { for: input.id }, text: label }),
       optional ? el('span', { class: 'field-optional', text: optional }) : null,
+      help,
     ]),
     input,
     hint ? el('p', { class: 'field-hint', text: hint }) : null,
@@ -28,14 +30,19 @@ function field({ label, input, hint = null, error = null, optional = null }) {
   ]);
 }
 
-function selectField({ id, label, hint, value, options, setting }) {
+function selectField({ id, label, hint, value, options, setting, helpId }) {
   const select = el('select', {
     class: 'select',
     id,
     dataset: setting ? { settingLive: setting } : {},
   }, options.map((option) => el('option', { value: option.value, text: option.label })));
   select.value = value;
-  return field({ label, input: select, hint });
+  return field({
+    label,
+    input: select,
+    hint,
+    help: helpId ? helpButton(helpId, label) : null,
+  });
 }
 
 export function validateSettings(form, t, language = 'tr') {
@@ -114,6 +121,7 @@ export function render(ctx) {
     hint: t('settings.languageHint'),
     value: state.settings.language,
     setting: 'language',
+    helpId: 'settings.language',
     options: LANGUAGES.map((code) => ({
       value: code,
       label: languageName(code, state.settings.language),
@@ -125,6 +133,7 @@ export function render(ctx) {
     hint: t('settings.currencyHint'),
     value: state.settings.currency,
     setting: 'currency',
+    helpId: 'settings.currency',
     options: CURRENCIES.map((code) => ({
       value: code,
       label: `${code} — ${currencyName(code, state.settings.language)}`,
@@ -136,6 +145,7 @@ export function render(ctx) {
     hint: t('settings.themeHint'),
     value: state.settings.theme,
     setting: 'theme',
+    helpId: 'settings.theme',
     options: THEMES.map((theme) => ({
       value: theme,
       label: t(`theme.${theme}`),
@@ -213,6 +223,7 @@ export function render(ctx) {
           input: targetInput,
           hint: t('settings.targetMarginHint'),
           error: fieldError('targetMargin'),
+          help: helpButton('settings.targetMargin', t('settings.targetMargin')),
         }),
         field({
           label: t('settings.monthlyGoal'),
@@ -220,12 +231,16 @@ export function render(ctx) {
           hint: t('settings.monthlyGoalHint'),
           error: fieldError('monthlyGoal'),
           optional: t('common.optional'),
+          help: helpButton('settings.monthlyGoal', t('settings.monthlyGoal')),
         }),
       ]),
       el('div', { class: 'settings-tax' }, [
         el('div', { class: 'switch-row' }, [
           el('div', { class: 'switch-copy' }, [
-            el('label', { class: 'switch-title', attrs: { for: 'settings-vat-on' }, text: t('settings.vatOn') }),
+            el('div', { class: 'field-label-row' }, [
+              el('label', { class: 'switch-title', attrs: { for: 'settings-vat-on' }, text: t('settings.vatOn') }),
+              helpButton('settings.vatOn', t('settings.vatOn')),
+            ]),
             el('p', { class: 'switch-hint', text: t('settings.vatOnHint') }),
           ]),
           el('label', { class: 'switch' }, [
@@ -239,6 +254,7 @@ export function render(ctx) {
           input: vatRateInput,
           hint: t('settings.vatRateHint'),
           error: fieldError('vatRate'),
+          help: helpButton('settings.vatRate', t('settings.vatRate')),
         }),
         el('p', { class: 'notice notice-warning' }, [
           icon('alert', { size: 17 }),
@@ -289,6 +305,13 @@ export function render(ctx) {
         ]),
       ]),
       el('p', { class: 'settings-about-body', text: t('settings.aboutBody') }),
+      el('div', { class: 'settings-actions' }, [
+        button(t('settings.replayGuide'), {
+          iconName: 'spark',
+          action: 'replay-wizard',
+        }),
+      ]),
+      el('p', { class: 'field-hint', text: t('settings.replayGuideHint') }),
       el('p', { class: 'field-hint', text: t('settings.version', { version: APP_VERSION }) }),
     ]),
   ]);

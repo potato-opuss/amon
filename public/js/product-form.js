@@ -4,7 +4,11 @@ import { icon } from './icons.js';
 import { button, openDialog } from './ui.js';
 import { parseDecimal } from './numbers.js';
 import { computeProfit } from './profit.js';
-import { formatEditableNumber, formatMoney, formatPercent } from './format.js';
+import { formatEditableNumber, formatMoney, formatNumber, formatPercent } from './format.js';
+import { openCalculator } from './calculators-ui.js';
+import { productWarnings } from './calculators.js';
+import { resultCallout, warningHints } from './product-insights.js';
+import { helpButton } from './help.js';
 
 function numericSpec(key, extra = {}) {
   return {
@@ -21,11 +25,11 @@ function numericSpec(key, extra = {}) {
 const NUMERIC_FIELDS = [
   numericSpec('price', { required: true, minExclusive: true, section: 'costs' }),
   numericSpec('cost', { required: true, section: 'costs' }),
-  numericSpec('commission', { required: true, max: 100, percent: true, section: 'costs' }),
+  numericSpec('commission', { required: true, max: 100, percent: true, section: 'costs', calculator: 'commission' }),
   numericSpec('shipping', { section: 'costs' }),
   numericSpec('other', { section: 'costs' }),
-  numericSpec('ad', { section: 'costs' }),
-  numericSpec('returnRate', { max: 100, percent: true, section: 'costs' }),
+  numericSpec('ad', { section: 'costs', calculator: 'ad' }),
+  numericSpec('returnRate', { max: 100, percent: true, section: 'costs', calculator: 'return' }),
   numericSpec('units', { integer: true, section: 'volume' }),
   numericSpec('stock', { integer: true, section: 'volume' }),
   numericSpec('lowStockAt', { integer: true, defaultValue: DEFAULT_LOW_STOCK, section: 'volume' }),
@@ -47,9 +51,10 @@ function validateNumber(raw, spec, language) {
 }
 
 export function openProductForm({
-  t, language, state, product = null, onSubmit, closeLabel,
+  t, language, state, product = null, draft = null, onSubmit, closeLabel,
 }) {
   const editing = Boolean(product);
+  const source = product || draft;
   const formId = `product-form-${Date.now().toString(36)}`;
   const suffix = formId.slice(-6);
   const form = el('form', {
@@ -60,7 +65,10 @@ export function openProductForm({
   const fields = new Map();
   const numericInputs = new Map();
 
-  const makeField = (key, { required = false, input, hint = null, optional = false, suffixMark = null }) => {
+  const makeField = (key, {
+    required = false, input, hint = null, optional = false, suffixMark = null,
+    helpId = null, calculator = null,
+  }) => {
     const id = `pf-${suffix}-${key}`;
     const hintId = hint ? `${id}-hint` : null;
     const errorId = `${id}-error`;
@@ -79,7 +87,21 @@ export function openProductForm({
     else control.setAttribute('aria-describedby', errorId);
     const error = el('p', { class: 'field-error', id: errorId, attrs: { 'aria-live': 'polite' } });
     const wrapper = el('div', { class: 'field' }, [
-      el('div', { class: 'field-label-row' }, [label]),
+      el('div', { class: 'field-label-row' }, [
+        label,
+        calculator
+          ? el('button', {
+            type: 'button',
+            class: 'field-calc',
+            dataset: { calculator, calculatorField: key },
+            attrs: {
+              'aria-haspopup': 'dialog',
+              'aria-label': t('calc.open', { field: t(`field.${key}`) }),
+            },
+          }, [icon('calculator', { size: 16 }), el('span', { text: t('calc.short') })])
+          : null,
+        helpId ? helpButton(helpId, t(`field.${key}`)) : null,
+      ]),
       suffixMark ? el('div', { class: 'input-suffix' }, [control, el('span', { class: 'input-suffix-mark', text: suffixMark })]) : control,
       hint ? el('p', { class: 'field-hint', id: hintId, text: hint }) : null,
       error,
@@ -89,15 +111,16 @@ export function openProductForm({
   };
 
   const valueFor = (key) => {
-    if (!product) return key === 'lowStockAt' ? String(DEFAULT_LOW_STOCK) : '';
+    if (!source) return key === 'lowStockAt' ? String(DEFAULT_LOW_STOCK) : '';
     if (key === 'commission' || key === 'returnRate') {
-      return formatEditableNumber(product[key] * 100, language, 2);
+      return formatEditableNumber(source[key] * 100, language, 2);
     }
-    if (key === 'stock' && product.stock === null) return '';
+    if (key === 'stock' && (source.stock === null || source.stock === undefined)) return '';
+    if (!product && !source[key] && (key === 'price' || key === 'cost')) return '';
     if (key === 'stock' || key === 'units' || key === 'lowStockAt') {
-      return formatEditableNumber(product[key] ?? 0, language, 0);
+      return formatEditableNumber(source[key] ?? 0, language, 0);
     }
-    return formatEditableNumber(product[key] ?? 0, language, 6);
+    return formatEditableNumber(source[key] ?? 0, language, 6);
   };
 
   for (const spec of NUMERIC_FIELDS) {
@@ -117,6 +140,8 @@ export function openProductForm({
       input,
       hint: t(hintKey),
       suffixMark: spec.percent ? t('field.percentSuffix') : null,
+      helpId: spec.key,
+      calculator: spec.calculator || null,
     });
     fields.get(spec.key).wrapper = node;
   }
@@ -126,13 +151,15 @@ export function openProductForm({
   const nameInput = el('input', {
     type: 'text',
     class: 'input',
-    value: product?.name || '',
+    value: source?.name || '',
     maxlength: LIMITS.maxNameLength,
     autocomplete: 'off',
     placeholder: t('field.namePlaceholder'),
     dataset: { autofocus: '', lengthCounter: 'name' },
   });
-  const nameNode = makeField('name', { required: true, input: nameInput });
+  const nameNode = makeField('name', {
+    required: true, input: nameInput, helpId: 'name',
+  });
   const counter = el('span', { class: 'field-counter', attrs: { 'aria-hidden': 'true' } });
   nameNode.querySelector('.field-label-row').appendChild(counter);
   const updateCounter = () => {
@@ -147,7 +174,7 @@ export function openProductForm({
   const categoryInput = el('input', {
     type: 'text',
     class: 'input',
-    value: product?.category || '',
+    value: source?.category || '',
     maxlength: 80,
     autocomplete: 'off',
     placeholder: t('field.categoryPlaceholder'),
@@ -157,16 +184,18 @@ export function openProductForm({
     COMMISSION_PRESETS.map((preset) => el('option', {
       value: t(`categories.${preset.categoryKey}`),
     })));
-  const categoryNode = makeField('category', { input: categoryInput, optional: true });
+  const categoryNode = makeField('category', {
+    input: categoryInput, optional: true, helpId: 'category',
+  });
   categoryNode.insertBefore(categoryList, categoryNode.children[1]);
 
   const noteInput = el('textarea', {
     class: 'textarea',
     maxlength: LIMITS.maxNoteLength,
     placeholder: t('field.notePlaceholder'),
-    value: product?.note || '',
+    value: source?.note || '',
   });
-  makeField('note', { input: noteInput, optional: true });
+  makeField('note', { input: noteInput, optional: true, helpId: 'note' });
 
   const section = (titleKey, nodes, noteKey = null) => el('section', { class: 'form-section' }, [
     el('div', { class: 'form-section-head' }, [
@@ -203,6 +232,11 @@ export function openProductForm({
 
   const previewNet = el('strong', { class: 'preview-value money', text: '—' });
   const previewMargin = el('strong', { class: 'preview-value', text: '—' });
+  const previewResult = el('div', {
+    class: 'preview-result',
+    attrs: { 'aria-live': 'polite' },
+  });
+  const previewWarnings = el('div', { class: 'preview-warnings' });
   const preview = el('div', { class: 'profit-preview' }, [
     el('div', { class: 'preview-head' }, [
       el('span', { class: 'preview-title', text: t('productForm.previewTitle') }),
@@ -218,6 +252,8 @@ export function openProductForm({
         previewMargin,
       ]),
     ]),
+    previewResult,
+    previewWarnings,
   ]);
 
   const costsSection = section('productForm.sectionCosts', NUMERIC_FIELDS
@@ -235,6 +271,10 @@ export function openProductForm({
       .map((spec) => fieldNode(spec.key))),
   );
 
+  const readField = (key) => {
+    const value = parseDecimal(numericInputs.get(key).value, language);
+    return Number.isFinite(value) ? value : 0;
+  };
   const updatePreview = () => {
     const price = parseDecimal(numericInputs.get('price').value, language);
     const cost = parseDecimal(numericInputs.get('cost').value, language);
@@ -245,30 +285,69 @@ export function openProductForm({
       previewMargin.textContent = '—';
       previewNet.className = 'preview-value money';
       previewMargin.className = 'preview-value';
+      previewResult.replaceChildren(el('p', { class: 'result-empty', text: t('result.empty') }));
+      previewWarnings.replaceChildren();
       return;
     }
-    const read = (key) => {
-      const value = parseDecimal(numericInputs.get(key).value, language);
-      return Number.isFinite(value) ? value : 0;
-    };
     const result = computeProfit({
       price,
       cost,
       commission: commission / 100,
-      shipping: read('shipping'),
-      other: read('other'),
-      ad: read('ad'),
-      returnRate: read('returnRate') / 100,
-      units: read('units'),
+      shipping: readField('shipping'),
+      other: readField('other'),
+      ad: readField('ad'),
+      returnRate: readField('returnRate') / 100,
+      units: readField('units'),
     }, { targetMargin: state.settings.targetMargin, vat: state.settings.vat });
     previewNet.textContent = formatMoney(result.netPerUnit, state.settings.currency, language);
     previewMargin.textContent = formatPercent(result.margin, language);
     previewNet.className = `preview-value money ${result.netPerUnit >= 0 ? 'text-profit' : 'text-loss'}`;
     previewMargin.className = `preview-value ${result.margin >= 0 ? 'text-profit' : 'text-loss'}`;
     preview.dataset.tone = result.netPerUnit >= 0 ? 'profit' : 'loss';
+    previewResult.replaceChildren(resultCallout({
+      t,
+      metrics: result,
+      money: (value) => formatMoney(value, state.settings.currency, language),
+      number: (value) => formatNumber(value, language),
+      units: readField('units'),
+    }));
+    previewWarnings.replaceChildren(...[
+      warningHints(productWarnings({
+        price,
+        cost,
+        commission: commission / 100,
+        returnRate: readField('returnRate') / 100,
+      }), t),
+    ].filter(Boolean));
   };
   form.addEventListener('input', updatePreview);
   updatePreview();
+
+  form.addEventListener('click', (event) => {
+    const trigger = event.target.closest?.('[data-calculator]');
+    if (!trigger) return;
+    const fieldKey = trigger.dataset.calculatorField;
+    const kind = trigger.dataset.calculator;
+    const defaults = kind === 'ad'
+      ? { first: '', second: numericInputs.get('units').value }
+      : kind === 'commission'
+        ? { first: '', second: numericInputs.get('price').value }
+        : { first: '', second: '' };
+    openCalculator({
+      kind,
+      t,
+      language,
+      currency: state.settings.currency,
+      defaults,
+      closeLabel,
+      onApply: (value) => {
+        const input = numericInputs.get(fieldKey);
+        input.value = formatEditableNumber(value, language, 2);
+        updatePreview();
+        input.focus();
+      },
+    });
+  });
 
   for (const chip of presets.querySelectorAll('[data-preset-rate]')) {
     chip.addEventListener('click', () => {
