@@ -332,7 +332,7 @@ The pure suites cover number parsing and formatting, profit math (including
 losses, VAT, extreme inputs and impossible targets), storage migration and
 corruption, i18n key parity, analytics, sale recording/undo, CSV handling,
 bulk import validation, product actions and demo data. The latest local run
-passed **76 tests across 10 files**, and `npm run check` syntax-checked **32
+passed **77 tests across 10 files**, and `npm run check` syntax-checked **32
 JavaScript files**.
 
 ### Size
@@ -343,9 +343,9 @@ surface. Latest measurement:
 | Measure | Size |
 | --- | ---: |
 | Files | 33 |
-| Raw | 274.6 KB |
-| Gzip | 75.3 KB |
-| Brotli | 65.4 KB |
+| Raw | 274.8 KB |
+| Gzip | 75.4 KB |
+| Brotli | 65.5 KB |
 
 That is below the 120 KB compressed target for the code surface. The six icon
 files add about 48 KB in total; browsers fetch them separately (on install or
@@ -356,7 +356,7 @@ third-party runtime code is loaded.
 
 Verified locally:
 
-- 76/76 pure-logic tests pass.
+- 77/77 pure-logic tests pass.
 - All 32 JavaScript files pass `node --check`; JSON manifests parse.
 - All 40 service-worker precache entries exist, and every manifest icon path
   exists.
