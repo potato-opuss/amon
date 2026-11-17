@@ -229,46 +229,49 @@ batch. When the daily log exceeds its limit, the oldest entries are trimmed.
 
 ---
 
-## Deploy to Cloudflare Pages
+## Deploy to Cloudflare Workers
 
-The repository is ready for [Cloudflare Pages](https://pages.cloudflare.com/).
-It is a pure static site: there is **no build command**, and the output
-directory is `public/`. No paid service is required; the free Pages tier is
-sufficient for this app.
+The repository is ready for a [Cloudflare Workers static-assets](https://developers.cloudflare.com/workers/static-assets/)
+deployment. It is a pure static site: there is **no build command**, no
+Worker script, and the asset directory is `public/`. No paid service is
+required.
 
-### Option A: direct upload with Wrangler
+### Direct upload with Wrangler
 
 ```bash
 cd ~/amon-app
 npx wrangler login
-npx wrangler pages project create amon   # first time only, choose a branch
-npx wrangler pages deploy public --project-name amon
+npx wrangler deploy
 ```
 
-`wrangler.toml` already declares:
+`wrangler.toml` declares:
 
 ```toml
 name = "amon"
-compatibility_date = "2026-01-01"
-pages_build_output_dir = "public"
+compatibility_date = "2026-11-17"
+
+[assets]
+directory = "./public"
 ```
 
-After the first deploy, the project is available at
-`https://amon.pages.dev` (or the project name chosen above). HTTPS is provided
-by Pages, so the service worker and install prompt can work.
+After the first deploy, the app is available at
+`https://amon.<your-subdomain>.workers.dev`. HTTPS is provided by Workers, so
+the service worker and install prompt can work. To validate the configuration
+without uploading, run:
 
-### Option B: Git integration
+```bash
+npx wrangler deploy --dry-run
+```
 
-Create a Pages project from the dashboard and connect a repository containing
-this folder. Use:
+### Git integration
 
-- Build command: *(empty)*
-- Build output directory: `public`
+Connect a repository containing this folder to Workers Builds. Set the build
+command to *(empty)* and the deploy command to `npx wrangler deploy`; run it
+from the repository root. No environment variables or secrets are needed.
 
-No environment variables or secrets are needed.
-
-`public/_headers` is deployed with Pages and applies the CSP and security
-headers. If you host the same files elsewhere, reproduce those headers at the
+`public/_headers` is uploaded alongside the assets and applies the CSP and
+security headers. Workers static assets reads `_headers` from the asset
+directory. If you host the same files elsewhere, reproduce those headers at the
 hosting layer; the meta CSP in `index.html` covers most of them but not the
 HTTP-only headers.
 
@@ -293,7 +296,7 @@ public/
   index.html              app shell and CSP
   manifest.webmanifest    PWA metadata
   sw.js                   versioned offline cache
-  _headers                Cloudflare Pages headers
+  _headers                Cloudflare Workers headers
   css/                    design system, products, dashboard, screens, print
   icons/                  PWA and platform icons
   js/
