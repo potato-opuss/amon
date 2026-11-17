@@ -26,6 +26,7 @@ import { openOnboarding } from './onboarding.js';
 import * as dashboardView from './views/dashboard.js';
 import * as productsView from './views/products.js';
 import * as reportView from './views/report.js';
+import * as glossaryView from './views/glossary.js';
 import * as settingsView from './views/settings.js';
 
 const loaded = loadState();
@@ -37,6 +38,7 @@ const viewRenderers = {
   dashboard: dashboardView.render,
   products: productsView.render,
   report: reportView.render,
+  glossary: glossaryView.render,
   settings: settingsView.render,
 };
 

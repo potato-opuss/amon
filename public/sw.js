@@ -1,4 +1,4 @@
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CACHE = `amon-static-v${VERSION}`;
 const INDEX = new URL('./index.html', self.location).href;
 
@@ -10,6 +10,7 @@ const CORE = [
   './css/products.css',
   './css/dashboard.css',
   './css/screens.css',
+  './css/guides.css',
   './js/app.js',
   './js/analytics.js',
   './js/bulk-import.js',
@@ -23,6 +24,8 @@ const CORE = [
   './js/i18n.js',
   './js/icons.js',
   './js/locales/en.js',
+  './js/locales/glossary.en.js',
+  './js/locales/glossary.tr.js',
   './js/locales/tr.js',
   './js/numbers.js',
   './js/onboarding.js',
@@ -34,6 +37,7 @@ const CORE = [
   './js/storage.js',
   './js/ui.js',
   './js/views/dashboard.js',
+  './js/views/glossary.js',
   './js/views/products.js',
   './js/views/report.js',
   './js/views/settings.js',

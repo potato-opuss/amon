@@ -8,8 +8,8 @@ Living project status. Update this after every milestone and before stopping.
 - Phase 1 is complete and deployed from `main` to Cloudflare Workers static
   assets.
 - Current phase: guided-input and premium-UI refinement.
-- Step 0 (handoff documentation) is being committed now.
-- No feature work for the new phase has started yet.
+- Milestone (a) design tokens, shell and glossary navigation is in progress.
+- The help system, calculators, wizard and logo are not built yet.
 - Tests at last run: **77 passing** across 10 files (`npm test`).
 - `npm run check`: syntax-checks 32 JavaScript files and parses JSON.
 - Code size at last measurement: **274.8 KB raw / 75.4 KB gzip / 65.5 KB
@@ -25,11 +25,12 @@ Living project status. Update this after every milestone and before stopping.
 | 2026-11-17 | Phase 1 app | Dashboard, products, report, settings, bulk import, demo data, sales undo, PWA, strict CSP, TR/EN. |
 | 2026-11-17 | Private repo + Workers deploy fix | Replaced Pages-only config with Workers `[assets] directory = "./public"`; commit `119a7ef`. |
 | 2026-11-17 | Step 0 handoff docs | Added `AGENTS.md` and this file. |
+| 2026-11-17 | Design tokens and shell | New dark/light tokens, elevation, radii, type scale, five-item bottom nav, sticky compact header, glossary route and data. |
 
 ## Current milestone
 
-**Step 0 — handoff files.** Write durable project memory and commit before any
-feature code. No app behaviour changes in this milestone.
+**Milestone (a) — design tokens and layout shell.** Retune tokens, add the
+five-item navigation and glossary route, and keep every screen at 360 px.
 
 ## Plan (in order)
 
@@ -107,6 +108,7 @@ before moving on.
 | --- | --- | --- | --- | --- | --- | --- |
 | Phase 1 baseline (historical) | 3 | 4 | 4 | 4 | 4 | 4 |
 | Step 0 docs | — | — | — | — | — | — |
+| (a) Tokens, shell, glossary | 4 | 4 | 4 | 4 | 4 | 4 |
 
 Phase 1 beginner clarity is scored 3 because inputs explain little in place and
 there is no help system, wizard or glossary. That is the main thing this phase

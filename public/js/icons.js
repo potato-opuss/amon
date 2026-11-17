@@ -15,6 +15,18 @@ const PATHS = {
     ['path', { d: 'M6 3h8l4 4v14H6z' }],
     ['path', { d: 'M14 3v5h5M9 12h6M9 16h6' }],
   ],
+  glossary: [
+    ['path', { d: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H11v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z' }],
+    ['path', { d: 'M20 5.5A2.5 2.5 0 0 0 17.5 3H13v17h4.5A2.5 2.5 0 0 1 20 22V5.5Z' }],
+  ],
+  help: [
+    ['circle', { cx: 12, cy: 12, r: 9 }],
+    ['path', { d: 'M9.6 9.2a2.5 2.5 0 1 1 3.9 2.1c-.9.6-1.5 1.1-1.5 2.2M12 17.2v.1' }],
+  ],
+  calculator: [
+    ['rect', { x: 4, y: 2.5, width: 16, height: 19, rx: 2.5 }],
+    ['path', { d: 'M8 7h8M8 12h.1M12 12h.1M16 12h.1M8 16.5h.1M12 16.5h.1M16 16.5h.1' }],
+  ],
   settings: [
     ['path', { d: 'M4 6h5M13 6h7M4 12h10M18 12h2M4 18h2M10 18h10' }],
     ['circle', { cx: 11, cy: 6, r: 2 }],

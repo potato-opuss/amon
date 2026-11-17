@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { route: 'dashboard', icon: 'dashboard' },
   { route: 'products', icon: 'products' },
   { route: 'report', icon: 'report' },
+  { route: 'glossary', icon: 'glossary' },
   { route: 'settings', icon: 'settings' },
 ];
 
