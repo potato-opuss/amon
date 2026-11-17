@@ -8,12 +8,26 @@ function validGrouping(text, groupingChar) {
     index === 0 ? /^\d{1,3}$/.test(group) : /^\d{3}$/.test(group));
 }
 
+function looksGrouped(text, separator) {
+  const groups = text.split(separator);
+  return groups.length > 1
+    && groups[0] !== '0'
+    && groups.every((group, index) => (
+      index === 0 ? /^\d{1,3}$/.test(group) : /^\d{3}$/.test(group)
+    ));
+}
+
 /**
  * Parse a spreadsheet/user number. Accepts "12,5", "12.5", "1.234,56",
  * "1,234.56", currency marks and surrounding whitespace. Returns NaN for
  * anything else; callers decide whether NaN is acceptable.
+ *
+ * Pass the active language to disambiguate a single grouping separator:
+ * "1.499" is 1499 in Turkish and 1.499 in English. Without a language the
+ * parser keeps the neutral/source-data behaviour and treats one separator
+ * as a decimal mark.
  */
-export function parseDecimal(value) {
+export function parseDecimal(value, language = null) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
   if (value === null || value === undefined) return NaN;
 
@@ -41,8 +55,16 @@ export function parseDecimal(value) {
     const separator = lastComma !== -1 ? ',' : '.';
     const first = text.indexOf(separator);
     const last = text.lastIndexOf(separator);
-    if (first === last) decimalIndex = last;
-    else groupingChar = separator; // 1.234.567
+    const decimalChar = language === 'tr' ? ',' : language === 'en' ? '.' : null;
+
+    if (decimalChar && separator !== decimalChar && first === last && looksGrouped(text, separator)) {
+      // A locale's grouping separator in a otherwise plain integer: 1.499 (tr).
+      groupingChar = separator;
+    } else if (first === last) {
+      decimalIndex = last;
+    } else {
+      groupingChar = separator; // 1.234.567
+    }
   }
 
   let integerPart = '';
@@ -79,8 +101,8 @@ export function parseRate(value) {
 }
 
 /** Convert a UI percentage field such as "18,5" to the fraction 0.185. */
-export function parsePercentField(value) {
-  const parsed = parseDecimal(value);
+export function parsePercentField(value, language = null) {
+  const parsed = parseDecimal(value, language);
   return Number.isFinite(parsed) ? parsed / 100 : NaN;
 }
 

@@ -989,9 +989,11 @@ img {
 
 .switch {
   position: relative;
+  display: flex;
   width: 48px;
-  height: 28px;
+  height: 44px;
   flex: none;
+  align-items: center;
 }
 
 .switch input {
@@ -1353,16 +1355,16 @@ img {
 }
 
 .toast-action {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 10px;
   color: var(--accent);
   font-size: 0.8125rem;
 }
 
 .toast-close {
-  width: 36px;
-  min-width: 36px;
-  min-height: 36px;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 @media (min-width: 900px) {

@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { button, openDialog } from './ui.js';
 import { parseDecimal } from './numbers.js';
 import { computeProfit } from './profit.js';
-import { formatMoney, formatNumber, formatPercent } from './format.js';
+import { formatEditableNumber, formatMoney, formatPercent } from './format.js';
 
 function numericSpec(key, extra = {}) {
   return {
@@ -31,13 +31,13 @@ const NUMERIC_FIELDS = [
   numericSpec('lowStockAt', { integer: true, defaultValue: DEFAULT_LOW_STOCK, section: 'volume' }),
 ];
 
-function validateNumber(raw, spec) {
+function validateNumber(raw, spec, language) {
   const text = raw.trim();
   if (!text) {
     if (spec.required) return { error: 'validate.required' };
     return { value: spec.defaultValue ?? 0 };
   }
-  const parsed = parseDecimal(text);
+  const parsed = parseDecimal(text, language);
   if (!Number.isFinite(parsed)) return { error: 'validate.number' };
   if (spec.minExclusive && parsed <= 0) return { error: 'validate.priceZero' };
   if (parsed < 0) return { error: 'validate.nonNegative' };
@@ -91,10 +91,13 @@ export function openProductForm({
   const valueFor = (key) => {
     if (!product) return key === 'lowStockAt' ? String(DEFAULT_LOW_STOCK) : '';
     if (key === 'commission' || key === 'returnRate') {
-      return formatNumber(product[key] * 100, language, 2);
+      return formatEditableNumber(product[key] * 100, language, 2);
     }
-    if (key === 'stock') return product.stock === null ? '' : formatNumber(product.stock, language);
-    return formatNumber(product[key] ?? 0, language, 2);
+    if (key === 'stock' && product.stock === null) return '';
+    if (key === 'stock' || key === 'units' || key === 'lowStockAt') {
+      return formatEditableNumber(product[key] ?? 0, language, 0);
+    }
+    return formatEditableNumber(product[key] ?? 0, language, 6);
   };
 
   for (const spec of NUMERIC_FIELDS) {
@@ -233,9 +236,9 @@ export function openProductForm({
   );
 
   const updatePreview = () => {
-    const price = parseDecimal(numericInputs.get('price').value);
-    const cost = parseDecimal(numericInputs.get('cost').value);
-    const commission = parseDecimal(numericInputs.get('commission').value);
+    const price = parseDecimal(numericInputs.get('price').value, language);
+    const cost = parseDecimal(numericInputs.get('cost').value, language);
+    const commission = parseDecimal(numericInputs.get('commission').value, language);
     if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(cost)
       || !Number.isFinite(commission)) {
       previewNet.textContent = '—';
@@ -245,7 +248,7 @@ export function openProductForm({
       return;
     }
     const read = (key) => {
-      const value = parseDecimal(numericInputs.get(key).value);
+      const value = parseDecimal(numericInputs.get(key).value, language);
       return Number.isFinite(value) ? value : 0;
     };
     const result = computeProfit({
@@ -269,7 +272,7 @@ export function openProductForm({
 
   for (const chip of presets.querySelectorAll('[data-preset-rate]')) {
     chip.addEventListener('click', () => {
-      numericInputs.get('commission').value = formatNumber(Number(chip.dataset.presetRate) * 100, language, 2);
+      numericInputs.get('commission').value = formatEditableNumber(Number(chip.dataset.presetRate) * 100, language, 2);
       if (!categoryInput.value.trim()) categoryInput.value = chip.dataset.presetCategory;
       updatePreview();
       numericInputs.get('commission').focus();
@@ -305,7 +308,7 @@ export function openProductForm({
 
     const payload = { name, category: categoryInput.value.trim(), note: noteInput.value.trim() };
     for (const spec of NUMERIC_FIELDS) {
-      const result = validateNumber(numericInputs.get(spec.key).value, spec);
+      const result = validateNumber(numericInputs.get(spec.key).value, spec, language);
       if (result.error) fail(spec.key, result.error);
       else payload[spec.key] = result.value;
     }

@@ -35,6 +35,22 @@ export function formatNumber(value, language, maximumFractionDigits = 0) {
   }
 }
 
+/**
+ * Formats an editable form value without group separators, so saving an
+ * unchanged field never changes its meaning (for example 1.499 in Turkish).
+ */
+export function formatEditableNumber(value, language, maximumFractionDigits = 2) {
+  const amount = finite(value);
+  try {
+    return new Intl.NumberFormat(localeFor(language), {
+      useGrouping: false,
+      maximumFractionDigits,
+    }).format(Object.is(amount, -0) ? 0 : amount);
+  } catch {
+    return String(amount);
+  }
+}
+
 export function formatPercent(value, language, maximumFractionDigits = 1) {
   const amount = finite(value);
   try {

@@ -93,6 +93,7 @@ export function computeProfit(input = {}, options = {}) {
     ['commission', commission],
     ['shipping', shipping],
     ['ads', ad],
+    ['other', other],
     ['returns', Math.max(0, returns)],
   ];
   let biggestCostKey = null;

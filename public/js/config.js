@@ -6,8 +6,6 @@ export const BRAND = Object.freeze({
   },
 });
 
-export const BRAND_TAGLINE_KEY = 'tagline';
-
 export function getTagline(language) {
   return BRAND.tagline[language] || BRAND.tagline.tr;
 }

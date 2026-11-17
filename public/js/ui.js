@@ -178,7 +178,11 @@ export function showToast(message, {
     class: ['toast', `toast-${type}`].join(' '),
     attrs: { role: type === 'error' ? 'alert' : 'status' },
   });
-  const remove = () => toast.remove();
+  let timer = null;
+  const remove = () => {
+    if (timer !== null) clearTimeout(timer);
+    toast.remove();
+  };
   const close = iconButton('close', dismissLabel, { variant: 'ghost' });
   close.classList.add('toast-close');
   close.addEventListener('click', remove);
@@ -198,7 +202,6 @@ export function showToast(message, {
   }
   toast.appendChild(close);
   toastRegion.appendChild(toast);
-  const timer = setTimeout(remove, duration);
-  toast.addEventListener('remove', () => clearTimeout(timer));
+  timer = setTimeout(remove, duration);
   return toast;
 }
