@@ -290,6 +290,7 @@ function openSaleDialog(product) {
     value: 1,
     inputmode: 'numeric',
     attrs: { autocomplete: 'off' },
+    dataset: { autofocus: '' },
   });
   const error = el('p', {
     class: 'field-error',
