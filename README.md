@@ -343,7 +343,7 @@ surface. Latest measurement:
 | Measure | Size |
 | --- | ---: |
 | Files | 33 |
-| Raw | 274.5 KB |
+| Raw | 274.6 KB |
 | Gzip | 75.3 KB |
 | Brotli | 65.4 KB |
 
