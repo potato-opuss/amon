@@ -1,5 +1,5 @@
 import { el } from './dom.js';
-import { icon } from './icons.js';
+import { brandMark, icon } from './icons.js';
 
 export function button(label, {
   iconName = null,
@@ -58,6 +58,9 @@ export function pageHeader(title, subtitle, actions = []) {
 
 export function emptyState({ iconName = 'products', title, body, actions = [] }) {
   return el('section', { class: 'empty-state card' }, [
+    el('div', { class: 'empty-watermark', attrs: { 'aria-hidden': 'true' } }, [
+      brandMark({ size: 120, living: false }),
+    ]),
     el('div', { class: 'empty-icon', attrs: { 'aria-hidden': 'true' } }, icon(iconName, { size: 28 })),
     el('h2', { text: title }),
     body ? el('p', { text: body }) : null,

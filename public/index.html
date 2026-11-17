@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'none'; connect-src 'self'; media-src 'none'; manifest-src 'self'; worker-src 'self'; form-action 'none'; upgrade-insecure-requests">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0b1220" id="theme-color">
+  <meta name="theme-color" content="#070b14" id="theme-color">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Amon">
   <meta name="description" content="">
@@ -21,8 +21,20 @@
 </head>
 <body>
   <div id="app">
-    <div class="boot" aria-busy="true">
-      <div class="boot-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="boot" aria-busy="true" aria-label="Amon">
+      <svg class="brand-mark boot-logo" viewBox="0 0 64 64" data-living="true" aria-hidden="true" focusable="false">
+        <path class="eye-outline" d="M4.5 32C12.5 17.5 21.5 11 32 11s19.5 6.5 27.5 21C51.5 46.5 42.5 53 32 53S12.5 46.5 4.5 32Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <g class="eye-open">
+          <g class="eye-inner">
+            <circle class="eye-iris" cx="32" cy="32" r="13" fill="none" stroke="currentColor" stroke-width="3"/>
+            <g class="eye-track">
+              <circle class="eye-pupil" cx="32" cy="32" r="6.6" fill="currentColor"/>
+              <path class="eye-trend" d="m28.6 34.3 3-3 2.2 2.2 4.2-5" fill="none" stroke="var(--surface)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle class="eye-shine" cx="28.1" cy="28.1" r="1.7" fill="var(--surface)"/>
+            </g>
+          </g>
+        </g>
+      </svg>
     </div>
   </div>
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>

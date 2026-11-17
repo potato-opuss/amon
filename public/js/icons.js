@@ -1,4 +1,4 @@
-import { svg } from './dom.js';
+import { el, svg } from './dom.js';
 
 const PATHS = {
   dashboard: [
@@ -103,24 +103,62 @@ export function icon(name, { size = 20, className = '' } = {}) {
   }, children);
 }
 
-export function brandMark({ size = 34, className = '' } = {}) {
+/**
+ * Original mark: an almond eye with an iris ring, a pupil carrying a small
+ * rising trend tick, and one highlight. Geometric, symmetrical and legible at
+ * 16 px. Never pyramid, triangle-in-eye or religious imagery.
+ */
+export function brandMark({ size = 34, className = '', living = true } = {}) {
   return svg('svg', {
-    viewBox: '0 0 40 40',
+    viewBox: '0 0 64 64',
     width: size,
     height: size,
     class: `brand-mark ${className}`.trim(),
     'aria-hidden': 'true',
     focusable: 'false',
+    ...(living ? { 'data-living': 'true' } : {}),
   }, [
-    svg('rect', { x: 1, y: 1, width: 38, height: 38, rx: 12, class: 'brand-mark-bg' }),
     svg('path', {
-      d: 'M10 26.5 17 19l5 5 8.5-11',
+      d: 'M4.5 32C12.5 17.5 21.5 11 32 11s19.5 6.5 27.5 21C51.5 46.5 42.5 53 32 53S12.5 46.5 4.5 32Z',
+      class: 'eye-outline',
       fill: 'none',
       stroke: 'currentColor',
-      'stroke-width': 2.6,
+      'stroke-width': 3,
       'stroke-linecap': 'round',
       'stroke-linejoin': 'round',
     }),
-    svg('circle', { cx: 30.5, cy: 13, r: 2.2, fill: 'currentColor' }),
+    svg('g', { class: 'eye-open' }, [
+      svg('g', { class: 'eye-inner' }, [
+        svg('circle', {
+          cx: 32,
+          cy: 32,
+          r: 13,
+          class: 'eye-iris',
+          fill: 'none',
+          stroke: 'currentColor',
+          'stroke-width': 3,
+        }),
+        svg('g', { class: 'eye-track' }, [
+          svg('circle', { cx: 32, cy: 32, r: 6.6, class: 'eye-pupil', fill: 'currentColor' }),
+          svg('path', {
+            d: 'm28.6 34.3 3-3 2.2 2.2 4.2-5',
+            class: 'eye-trend',
+            fill: 'none',
+            stroke: 'var(--surface)',
+            'stroke-width': 1.7,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          }),
+          svg('circle', { cx: 28.1, cy: 28.1, r: 1.7, class: 'eye-shine', fill: 'var(--surface)' }),
+        ]),
+      ]),
+    ]),
+  ]);
+}
+
+export function brandLockup({ size = 32, className = '', living = true } = {}) {
+  return el('span', { class: `brand-lockup ${className}`.trim() }, [
+    brandMark({ size, living }),
+    el('span', { class: 'brand-wordmark', text: 'Amon' }),
   ]);
 }

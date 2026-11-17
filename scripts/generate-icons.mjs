@@ -6,17 +6,10 @@ import { dirname, join } from 'node:path';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'icons');
 
-const BG = [11, 18, 32];
-const LINE = [56, 189, 248];
-const DOT = [125, 211, 252];
+const BG = [7, 11, 20];
+const EYE = [56, 189, 248];
+const DOT = [186, 230, 253];
 const GLOW = [56, 189, 248];
-
-const MARK = [
-  [0.25, 0.65],
-  [0.42, 0.47],
-  [0.55, 0.59],
-  [0.76, 0.34],
-];
 
 function crc32(buffer) {
   let crc = 0xffffffff;
@@ -83,64 +76,107 @@ function segmentDistance(px, py, ax, ay, bx, by) {
   const dy = by - ay;
   const length = dx * dx + dy * dy;
   const t = length === 0 ? 0 : clamp(((px - ax) * dx + (py - ay) * dy) / length);
-  const x = ax + dx * t;
-  const y = ay + dy * t;
-  return Math.hypot(px - x, py - y);
+  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
 }
+
+function cubicPoint(t, a, b, c, d) {
+  const u = 1 - t;
+  return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+}
+
+function cubicCurve(from, c1, c2, to, steps = 40) {
+  const points = [];
+  for (let index = 0; index <= steps; index += 1) {
+    const t = index / steps;
+    points.push([
+      cubicPoint(t, from[0], c1[0], c2[0], to[0]),
+      cubicPoint(t, from[1], c1[1], c2[1], to[1]),
+    ]);
+  }
+  return points;
+}
+
+// Almond eye: two mirrored cubic curves meeting at the corners.
+const EYE_POINTS = [
+  ...cubicCurve([4.5, 32], [14, 18], [22, 11], [32, 11]),
+  ...cubicCurve([32, 11], [42, 11], [50, 18], [59.5, 32]),
+  ...cubicCurve([59.5, 32], [50, 46], [42, 53], [32, 53]),
+  ...cubicCurve([32, 53], [22, 53], [14, 46], [4.5, 32]),
+];
+
+const TREND = [
+  [28.6, 34.3, 31.6, 31.3],
+  [31.6, 31.3, 33.8, 33.5],
+  [33.8, 33.5, 38, 28.5],
+];
 
 function renderIcon(size, { maskable = false, rounded = true } = {}) {
   const data = Buffer.alloc(size * size * 4);
-  const inset = maskable ? 0.18 : 0;
-  const markScale = maskable ? 0.78 : 1;
-  const stroke = Math.max(3, size * 0.058) / 2;
-  const dotRadius = Math.max(3, size * 0.052);
+  const scale = maskable ? 0.72 : 1;
   const radius = rounded && !maskable ? size * 0.22 : 0;
-  const glowCenter = [size * 0.22, size * 0.16];
-  const glowRadius = size * 0.62;
-
-  const points = MARK.map(([x, y]) => [
-    (0.5 + (x - 0.5) * markScale) * size,
-    (0.5 + (y - 0.5) * markScale) * size,
-  ]);
+  const aa = 64 / size;
+  const glowCenter = [18, 12];
+  const glowRadius = 44;
+  const map = ([x, y]) => [
+    32 + (x - 32) * scale,
+    32 + (y - 32) * scale,
+  ];
+  const eyePoints = EYE_POINTS.map(map);
+  const irisCenter = map([32, 32]);
+  const irisRadius = 13 * scale;
+  const irisHalf = 1.5 * scale;
+  const pupilRadius = 6.6 * scale;
+  const trend = TREND.map(([ax, ay, bx, by]) => [...map([ax, ay]), ...map([bx, by])]);
+  const shine = map([28.1, 28.1]);
+  const shineRadius = 1.7 * scale;
 
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const px = x + 0.5;
       const py = y + 0.5;
-      if (!maskable && inset) {
-        const edge = inset * size;
-        if (x < edge || y < edge || x >= size - edge || y >= size - edge) continue;
-      }
       const coverage = roundedCoverage(px, py, size, radius);
       if (coverage <= 0.001) continue;
+      const u = (px / size) * 64;
+      const v = (py / size) * 64;
 
       let r = BG[0];
       let g = BG[1];
       let b = BG[2];
-      const glowDistance = Math.hypot(px - glowCenter[0], py - glowCenter[1]);
-      const glow = (clamp(1 - glowDistance / glowRadius) ** 2) * 0.13;
+      const glow = (clamp(1 - Math.hypot(u - glowCenter[0], v - glowCenter[1]) / glowRadius) ** 2) * 0.14;
       r += GLOW[0] * glow;
       g += GLOW[1] * glow;
       b += GLOW[2] * glow;
 
-      let lineCoverage = 0;
-      for (let index = 0; index < points.length - 1; index += 1) {
-        const distance = segmentDistance(px, py, points[index][0], points[index][1], points[index + 1][0], points[index + 1][1]);
-        lineCoverage = Math.max(lineCoverage, clamp(stroke + 0.6 - distance));
-      }
-      if (lineCoverage > 0) {
-        r = r * (1 - lineCoverage) + LINE[0] * lineCoverage;
-        g = g * (1 - lineCoverage) + LINE[1] * lineCoverage;
-        b = b * (1 - lineCoverage) + LINE[2] * lineCoverage;
-      }
+      const paint = (cover, color) => {
+        if (cover <= 0) return;
+        r = r * (1 - cover) + color[0] * cover;
+        g = g * (1 - cover) + color[1] * cover;
+        b = b * (1 - cover) + color[2] * cover;
+      };
 
-      const last = points[points.length - 1];
-      const dotCoverage = clamp(dotRadius + 0.6 - Math.hypot(px - last[0], py - last[1]));
-      if (dotCoverage > 0) {
-        r = r * (1 - dotCoverage) + DOT[0] * dotCoverage;
-        g = g * (1 - dotCoverage) + DOT[1] * dotCoverage;
-        b = b * (1 - dotCoverage) + DOT[2] * dotCoverage;
+      // Eye outline.
+      let outline = 0;
+      for (let index = 0; index < eyePoints.length - 1; index += 1) {
+        const [ax, ay] = eyePoints[index];
+        const [bx, by] = eyePoints[index + 1];
+        outline = Math.max(outline, clamp(1.5 + aa - segmentDistance(u, v, ax, ay, bx, by)));
       }
+      paint(outline, EYE);
+
+      // Iris ring.
+      const irisDistance = Math.hypot(u - irisCenter[0], v - irisCenter[1]);
+      paint(clamp(irisHalf + aa - Math.abs(irisDistance - irisRadius)), EYE);
+
+      // Pupil.
+      paint(clamp(pupilRadius + aa - irisDistance), EYE);
+
+      // Trend tick and highlight sit on top of the pupil.
+      let tick = 0;
+      for (const [ax, ay, bx, by] of trend) {
+        tick = Math.max(tick, clamp(0.85 + aa - segmentDistance(u, v, ax, ay, bx, by)));
+      }
+      paint(tick, BG);
+      paint(clamp(shineRadius + aa - Math.hypot(u - shine[0], v - shine[1])), DOT);
 
       const offset = (y * size + x) * 4;
       data[offset] = Math.round(clamp(r, 0, 255));
@@ -160,9 +196,12 @@ writeFileSync(join(OUT, 'icon-maskable-512.png'), renderIcon(512, { maskable: tr
 writeFileSync(join(OUT, 'apple-touch-icon.png'), renderIcon(180, { rounded: false }));
 
 const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0b1220"/>
-  <path d="M16 42 27 30l8 8 13-16" fill="none" stroke="#38bdf8" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="48" cy="22" r="3.4" fill="#7dd3fc"/>
+  <rect width="64" height="64" rx="14" fill="#070b14"/>
+  <path d="M4.5 32C12.5 17.5 21.5 11 32 11s19.5 6.5 27.5 21C51.5 46.5 42.5 53 32 53S12.5 46.5 4.5 32Z" fill="none" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="32" r="13" fill="none" stroke="#38bdf8" stroke-width="3"/>
+  <circle cx="32" cy="32" r="6.6" fill="#38bdf8"/>
+  <path d="m28.6 34.3 3-3 2.2 2.2 4.2-5" fill="none" stroke="#070b14" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="28.1" cy="28.1" r="1.7" fill="#bae6fd"/>
 </svg>
 `;
 writeFileSync(join(OUT, 'favicon.svg'), favicon);

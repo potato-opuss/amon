@@ -1,5 +1,5 @@
 import { el } from '../dom.js';
-import { icon } from '../icons.js';
+import { brandMark, icon } from '../icons.js';
 import { button, emptyState, pageHeader, statusBadge } from '../ui.js';
 import { dailySeries, monthlySummary } from '../analytics.js';
 
@@ -98,6 +98,11 @@ export function render(ctx) {
   const period = ctx.date(new Date(), { month: 'long', year: 'numeric' });
 
   return el('section', { class: 'view report-view' }, [
+    el('div', { class: 'report-brand', attrs: { 'aria-hidden': 'true' } }, [
+      brandMark({ size: 30, living: false }),
+      el('span', { class: 'report-brand-name', text: 'Amon' }),
+      el('span', { class: 'report-brand-note', text: t('report.printedBy') }),
+    ]),
     header,
     el('div', { class: 'report-meta' }, [
       el('span', {}, [

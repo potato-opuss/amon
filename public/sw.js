@@ -20,6 +20,7 @@ const CORE = [
   './js/csv.js',
   './js/demo.js',
   './js/dom.js',
+  './js/eye.js',
   './js/format.js',
   './js/i18n.js',
   './js/icons.js',

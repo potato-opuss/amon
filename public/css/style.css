@@ -344,13 +344,67 @@ img {
 
 .brand-mark {
   flex: none;
+  overflow: visible;
   color: var(--accent);
 }
 
-.brand-mark-bg {
-  fill: var(--surface-alt);
-  stroke: var(--border);
-  stroke-width: 1;
+.eye-open,
+.eye-inner,
+.eye-track {
+  transform-origin: 32px 32px;
+}
+
+.eye-open {
+  animation: eye-open 640ms var(--ease) both;
+}
+
+.eye-inner {
+  animation: eye-blink 19s 3.6s infinite;
+}
+
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent);
+}
+
+.brand-wordmark {
+  color: var(--text);
+  font-size: var(--fs-22);
+  font-weight: 740;
+  letter-spacing: -0.045em;
+}
+
+@keyframes eye-open {
+  from {
+    opacity: 0.2;
+    transform: scaleY(0.08);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes eye-blink {
+  0%,
+  91.5%,
+  95.5%,
+  100% {
+    transform: scaleY(1);
+  }
+  93.2%,
+  94% {
+    transform: scaleY(0.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eye-open,
+  .eye-inner {
+    animation: none;
+  }
 }
 
 .mobile-brand {
@@ -1123,14 +1177,35 @@ img {
 
 /* Empty state */
 .empty-state {
+  position: relative;
   display: flex;
   min-height: 280px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--sp-3);
+  overflow: hidden;
   padding: var(--sp-8) var(--sp-5);
   text-align: center;
+}
+
+.empty-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: var(--accent);
+  opacity: 0.045;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(1.15);
+}
+
+.empty-watermark .brand-mark {
+  width: 120px;
+  height: 120px;
+}
+
+.empty-state > *:not(.empty-watermark) {
+  position: relative;
 }
 
 .empty-icon {
@@ -1417,28 +1492,11 @@ img {
   place-items: center;
 }
 
-.boot-mark {
-  display: flex;
-  height: 36px;
-  align-items: center;
-  gap: 5px;
-}
-
-.boot-mark span {
-  display: block;
-  width: 5px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  animation: boot-pulse 1s ease-in-out infinite;
-}
-
-.boot-mark span:nth-child(1) { height: 12px; }
-.boot-mark span:nth-child(2) { height: 24px; animation-delay: 120ms; }
-.boot-mark span:nth-child(3) { height: 17px; animation-delay: 240ms; }
-
-@keyframes boot-pulse {
-  0%, 100% { opacity: 0.3; transform: scaleY(0.72); }
-  50% { opacity: 1; transform: scaleY(1); }
+.boot-logo {
+  width: 64px;
+  height: 64px;
+  color: var(--accent);
+  filter: drop-shadow(0 10px 28px var(--accent-soft));
 }
 
 /* Native progress */

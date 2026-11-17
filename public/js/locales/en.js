@@ -505,4 +505,5 @@ export const en = {
   'glossary.noResultsHint': 'Try a shorter word or clear the search.',
   'glossary.exampleLabel': 'Example',
   'glossary.fromHelp': 'Opened from help',
+  'report.printedBy': 'Prepared with Amon',
 };

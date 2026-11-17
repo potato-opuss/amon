@@ -23,6 +23,7 @@ import { applyDemoData } from './demo.js';
 import { downloadText, productsToCsv } from './csv.js';
 import { openBulkImport } from './bulk-import.js';
 import { openOnboarding } from './onboarding.js';
+import { initEyeTracking } from './eye.js';
 import * as dashboardView from './views/dashboard.js';
 import * as productsView from './views/products.js';
 import * as reportView from './views/report.js';
@@ -670,6 +671,7 @@ document.addEventListener('change', (event) => {
 window.addEventListener('hashchange', onHashChange);
 
 try {
+  initEyeTracking();
   render({ focusMain: true });
   setupServiceWorker();
   requestAnimationFrame(showOnboardingIfNeeded);

@@ -505,4 +505,5 @@ export const tr = {
   'glossary.noResultsHint': 'Daha kısa bir kelime deneyin veya aramayı temizleyin.',
   'glossary.exampleLabel': 'Örnek',
   'glossary.fromHelp': 'Yardımdan açıldı',
+  'report.printedBy': 'Amon ile hazırlandı',
 };

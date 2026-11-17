@@ -8,8 +8,8 @@ Living project status. Update this after every milestone and before stopping.
 - Phase 1 is complete and deployed from `main` to Cloudflare Workers static
   assets.
 - Current phase: guided-input and premium-UI refinement.
-- Milestone (a) design tokens, shell and glossary navigation is in progress.
-- The help system, calculators, wizard and logo are not built yet.
+- Milestone (b) logo, icon and loading/empty/print brand usage is in progress.
+- The help system, calculators and wizard are not built yet.
 - Tests at last run: **77 passing** across 10 files (`npm test`).
 - `npm run check`: syntax-checks 32 JavaScript files and parses JSON.
 - Code size at last measurement: **274.8 KB raw / 75.4 KB gzip / 65.5 KB
@@ -26,11 +26,12 @@ Living project status. Update this after every milestone and before stopping.
 | 2026-11-17 | Private repo + Workers deploy fix | Replaced Pages-only config with Workers `[assets] directory = "./public"`; commit `119a7ef`. |
 | 2026-11-17 | Step 0 handoff docs | Added `AGENTS.md` and this file. |
 | 2026-11-17 | Design tokens and shell | New dark/light tokens, elevation, radii, type scale, five-item bottom nav, sticky compact header, glossary route and data. |
+| 2026-11-17 | Eye logo and icons | Original almond-eye mark, lockup, open/blink/pupil life, favicon, 192/512 any and maskable PWA icons, boot/empty/print usage. |
 
 ## Current milestone
 
-**Milestone (a) — design tokens and layout shell.** Retune tokens, add the
-five-item navigation and glossary route, and keep every screen at 360 px.
+**Milestone (b) — eye logo and icons.** Replace the trend mark everywhere and
+keep the mark legible at 16 px.
 
 ## Plan (in order)
 
@@ -95,7 +96,6 @@ five-item navigation and glossary route, and keep every screen at 360 px.
   precached modules without duplication.
 - Existing CSS is large (`style.css` ~1500 lines, `dashboard.css` ~750). New
   work should add focused files or sections rather than inflate these further.
-- Current brand mark is a simple trend line, not the required eye.
 - `check.mjs` does not yet audit i18n parity, unsafe APIs, external URLs or
   asset existence.
 
@@ -109,6 +109,7 @@ before moving on.
 | Phase 1 baseline (historical) | 3 | 4 | 4 | 4 | 4 | 4 |
 | Step 0 docs | — | — | — | — | — | — |
 | (a) Tokens, shell, glossary | 4 | 4 | 4 | 4 | 4 | 4 |
+| (b) Eye logo and icons | 4 | 4 | 4 | 4 | 4 | 4 |
 
 Phase 1 beginner clarity is scored 3 because inputs explain little in place and
 there is no help system, wizard or glossary. That is the main thing this phase
