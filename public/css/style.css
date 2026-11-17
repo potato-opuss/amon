@@ -1585,3 +1585,133 @@ progress::-moz-progress-bar {
     break-inside: avoid;
   }
 }
+
+/* Loading, offline and press states */
+.boot-inner {
+  display: flex;
+  width: min(320px, calc(100vw - 48px));
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.boot-skeleton {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background:
+    linear-gradient(100deg, var(--surface-alt) 20%, var(--surface-hover) 42%, var(--surface-alt) 64%);
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.5s linear infinite;
+}
+
+.skeleton-line {
+  height: 10px;
+}
+
+.skeleton-sm { width: 34%; }
+.skeleton-md { width: 62%; }
+.skeleton-xl { width: 78%; height: 26px; }
+
+.skeleton-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.skeleton-card {
+  height: 64px;
+  border-radius: var(--radius-sm);
+}
+
+@keyframes skeleton-shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+.offline-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: 10px var(--sp-4);
+  border-bottom: 1px solid color-mix(in srgb, var(--warning) 34%, var(--border));
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.offline-banner .icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.offline-banner p {
+  margin: 0;
+}
+
+.offline-banner strong {
+  font-weight: 700;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+}
+
+.preset-chip:active,
+.segmented-btn:active,
+.glossary-clear:active {
+  transform: scale(0.98);
+}
+
+.toast {
+  border-left: 3px solid var(--accent);
+}
+
+.toast-success {
+  border-left-color: var(--profit);
+}
+
+.toast-error {
+  border-left-color: var(--loss);
+}
+
+.toast-success .toast-copy .icon,
+.toast-error .toast-copy .icon,
+.toast-info .toast-copy .icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+}
+
+.toast-success .toast-copy .icon {
+  background: var(--profit-soft);
+}
+
+.toast-error .toast-copy .icon {
+  background: var(--loss-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+
+  .btn:active:not(:disabled),
+  .preset-chip:active,
+  .segmented-btn:active,
+  .glossary-clear:active {
+    transform: none;
+  }
+}

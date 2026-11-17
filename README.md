@@ -14,6 +14,9 @@ backend. All data stays in the browser.
 - Dark (default) and light themes
 - Desktop, tablet and 360 px-and-up mobile layouts
 - Offline support after the first visit on HTTPS or localhost
+- Guided help on every input, three one-tap calculators and a searchable glossary
+- First-use wizard, plain-language live profit results and gentle warnings
+- Original eye logomark, live charts and designed loading/empty/error/offline states
 - No dependencies: `npm install` is not required
 
 ---
@@ -33,6 +36,7 @@ Useful commands:
 ```bash
 npm test         # pure logic tests with node --test
 npm run check    # syntax-check every JS file and parse manifests
+npm run audit    # static checks for i18n, safety, assets, precache and icons
 npm run size     # measure the initial code transfer surface
 npm run icons    # regenerate PWA icons (only when changing the mark)
 ```
@@ -51,9 +55,11 @@ registration is intentionally skipped on plain HTTP hosts; use HTTPS or
 ### Dashboard
 
 - Monthly net profit, weighted margin, units and revenue
-- Monthly goal progress
+- Count-up hero, seven-day sparkline and quiet tracked/loss status chips
+- Monthly goal progress in both the hero and the goal card
 - Best and worst product, loss count, average daily profit
-- Last 7 or 30 days profit chart drawn as hand-written SVG
+- Last 7 or 30 days profit chart drawn as hand-written SVG, with gridlines,
+  gradients, rounded bars, a best-day label and touch tooltips
 - Revenue/cost breakdown donut and per-product profit bars
 - Fast sale logging: `+1` or a validated `+N` dialog, with one-shot undo
 - Contextual tips and a first-run empty state
@@ -63,11 +69,27 @@ registration is intentionally skipped on plain HTTP hosts; use HTTPS or
 
 - Search, category filter, loss-only filter and sorting
 - Per-product net/unit, monthly net, margin, break-even and suggested price
+- A plain-language result sentence and “where the money goes” breakdown per card
+- Non-blocking warnings for zero price, cost above price, high commission and
+  high returns
 - Optional stock tracking with low-stock and out-of-stock states
-- Validated add/edit form with a live profit preview
+- Validated add/edit form with a live profit preview, help and calculators
 - Duplicate and delete with undo
 - Per-product price simulator with a one-click “apply price” action
 - CSV export of the product catalogue
+
+### Guided help, calculators and glossary
+
+- Every product-form and settings input has a 44 px `?` trigger
+- Mobile bottom sheet, desktop popover; focus trap, Esc close, focus return
+- Each entry explains what it is, where to find it, an example, a common
+  mistake and, where useful, an example range that is explicitly not official
+- Three one-tap calculators: ad cost per unit, return rate and commission
+  percentage, with friendly empty/zero/absurd-input handling
+- Searchable glossary, reachable from the bottom nav, sidebar and every help
+  sheet; supports deep links such as `#/glossary?term=vat`
+- Four-step first-use wizard with progress, back/next, live preview,
+  skip-to-compact-form and a replay button in Settings
 
 ### Report
 
@@ -93,6 +115,7 @@ units.
 
 - Live language, currency and theme switching
 - Target margin, monthly profit goal and optional VAT mode
+- Help on every settings field and a “replay setup wizard” action
 - JSON backup/restore and product CSV export
 - Reset with confirmation
 - Product/import data counts
@@ -106,9 +129,29 @@ units.
 - Precache of the complete app shell and all runtime modules
 - Strict CSP, no inline scripts/styles, no `innerHTML`
 - All user strings rendered with DOM `textContent` or safe element creation
+- Offline banner, branded loading skeleton, designed empty/error/success states
 - 44 px minimum interactive targets and reduced-motion support
 
 ---
+
+## Design system and brand
+
+- Dark (default) and light palettes with a restrained cyan accent, green profit
+  and red loss tokens.
+- Three elevation levels, radii 12/16/24 px, an 8 px spacing scale and a
+  system-ui type scale of 12/13/15/17/22/32/48 px.
+- Money uses tabular numerals. Motion is 150–250 ms ease-out, with press
+  feedback and reduced-motion equivalents.
+- Mobile bottom navigation: Dashboard, Products, Report, Glossary, Settings.
+  Desktop uses a sidebar and a sticky compact header. Content has a max width
+  and respects safe-area insets.
+- The logo is an original geometric almond eye with an iris ring, a pupil
+  carrying a rising trend tick and one highlight. It is used in the header,
+  favicon, PWA any/maskable icons, onboarding, loading and empty states, and the
+  printed report. On first load the eye opens, blinks rarely and tracks a
+  pointer by a few pixels; all of that is disabled for reduced motion.
+- Icons are a single hand-written 1.75 px-stroke set. No emoji, icon fonts or
+  third-party assets.
 
 ## Profit model and assumptions
 
@@ -278,7 +321,7 @@ HTTP-only headers.
 ### Updating a release
 
 1. Bump `VERSION` in `public/sw.js` whenever precached files change.
-2. Run `npm test`, `npm run check` and `npm run size`.
+2. Run `npm test`, `npm run check`, `npm run audit` and `npm run size`.
 3. Deploy again. The old cache is deleted on activation, and open clients are
    offered a reload.
 
@@ -293,14 +336,14 @@ together. Hash-based routing (`#/dashboard`, `#/products`, `#/report`,
 
 ```text
 public/
-  index.html              app shell and CSP
+  index.html              app shell, boot skeleton and CSP
   manifest.webmanifest    PWA metadata
   sw.js                   versioned offline cache
   _headers                Cloudflare Workers headers
-  css/                    design system, products, dashboard, screens, print
-  icons/                  PWA and platform icons
+  css/                    design tokens, products, dashboard, screens, guides, print
+  icons/                  eye favicon and PWA/platform icons
   js/
-    app.js                routing, state actions, dialogs, import/export
+    app.js                routing, state actions, dialogs, import/export, offline
     config.js             brand, limits, defaults, locales
     numbers.js            locale-aware parsing
     profit.js             pure profit math
@@ -308,18 +351,27 @@ public/
     analytics.js          summaries, daily series, stock estimates
     sales.js              sale recording and one-shot undo
     product-actions.js    add/update/duplicate/delete/restore/price
-    product-form.js       validated editor and preview
+    product-form.js       validated editor, help triggers, calculators, preview
+    product-insights.js   result sentences, breakdown bars and warnings
+    calculators.js        pure ad/return/commission math
+    calculators-ui.js     calculator dialogs
+    help.js               accessible help sheet/popover
+    onboarding.js         four-step first-use wizard
+    demo.js               deterministic demo catalogue
     bulk.js               pure import parsing and validation
     bulk-import.js        three-step import UI
     csv.js                CSV parsing helpers and product export
-    demo.js               deterministic demo catalogue
-    onboarding.js         first-run guide
-    charts.js             hand-written SVG charts
+    charts.js             product profit bars and cost donut
+    daily-chart.js        daily bars, gridlines and touch tooltip
+    chart-utils.js        chart helpers and one-time draw tracking
+    sparkline.js          hero seven-day trend
+    eye.js                subtle pupil tracking
     i18n.js               translator
-    locales/              tr.js and en.js dictionaries
-    views/                dashboard, products, report, settings
+    locales/              tr.js, en.js, help.*, glossary.*
+    views/                dashboard, products, report, glossary, settings
 tests/                    node --test suites
-scripts/                  local server, checks, size report, icon generator
+scripts/                  local server, check, audit, size report, icon generator
+MANUAL_QA.md              phone checklist for browser-level checks
 ```
 
 ---
@@ -329,14 +381,26 @@ scripts/                  local server, checks, size report, icon generator
 ```bash
 npm test
 npm run check
+npm run audit
 ```
 
 The pure suites cover number parsing and formatting, profit math (including
 losses, VAT, extreme inputs and impossible targets), storage migration and
-corruption, i18n key parity, analytics, sale recording/undo, CSV handling,
-bulk import validation, product actions and demo data. The latest local run
-passed **77 tests across 10 files**, and `npm run check` syntax-checked **32
-JavaScript files**.
+corruption, i18n key parity, help/glossary integrity, calculators, analytics,
+sale recording/undo, CSV handling, bulk import validation, product actions and
+demo data. The latest local run passed **89 tests across 11 files**.
+
+`npm run check` syntax-checks every JavaScript file and parses JSON.
+`npm run audit` additionally verifies:
+
+- Turkish/English key parity, help-entry completeness and glossary references
+- help coverage for every product-form and settings input
+- no hard-coded UI text outside the locale/help files
+- no `innerHTML`, `outerHTML`, `document.write`, `eval` or `new Function`
+- no unexpected external URLs
+- every HTML/manifest reference exists and is precached
+- every module imported from `app.js` resolves and is precached
+- PNG icon dimensions and the manifest’s any/maskable icon set
 
 ### Size
 
@@ -345,52 +409,38 @@ surface. Latest measurement:
 
 | Measure | Size |
 | --- | ---: |
-| Files | 33 |
-| Raw | 274.8 KB |
-| Gzip | 75.4 KB |
-| Brotli | 65.5 KB |
+| Files | 46 |
+| Raw | 361.7 KB |
+| Gzip | 103.4 KB |
+| Brotli | 89.9 KB |
 
-That is below the 120 KB compressed target for the code surface. The six icon
-files add about 48 KB in total; browsers fetch them separately (on install or
-platform demand), so they are not included in the code-surface figure. No
-third-party runtime code is loaded.
+That is below the ~150 KB compressed target for the code surface. The five PNG
+icons add about 184 KB and are fetched separately on install or platform
+demand, so they are excluded from the code-surface figure. No third-party
+runtime code is loaded.
 
 ### What was and was not verified
 
 Verified locally:
 
-- 77/77 pure-logic tests pass.
-- All 32 JavaScript files pass `node --check`; JSON manifests parse.
-- All 40 service-worker precache entries exist, and every manifest icon path
+- 89/89 pure-logic tests pass.
+- All 46 JavaScript files pass `node --check`; JSON manifests parse.
+- All 54 service-worker precache entries exist, and every manifest icon path
   exists.
+- The audit reports clean i18n/help/glossary parity, imports, precache and
+  icon dimensions.
 - The local HTTP server returns the shell and assets and returns 404 for
   unknown paths.
-- No `innerHTML`, `outerHTML` or inline style attributes in application source.
+- No `innerHTML`, `outerHTML` or external runtime URLs in application source.
 
 **Not verified in a real browser:** this development environment has no
 browser installed. Visual layout at 360/390/768/desktop widths, console
-errors, focus/keyboard behavior, dialog interaction, chart rendering,
+errors, focus traps and focus return, bottom sheets/popovers, chart tooltips,
 print/PDF output, service-worker install/update, offline reload, PWA
-installability and iOS safe-area behavior were checked only by static
-inspection. Run the manual checklist below in a browser before treating a
-release as production-ready.
-
-### Manual browser checklist
-
-1. Load at 360, 390, 768 and desktop widths in both themes and languages.
-2. Walk through onboarding, add/edit/duplicate/delete a product, and undo.
-3. Log `+1` and `+N`, exceed stock and undo; confirm today and stock values.
-4. Search/filter/sort, test the loss-only filter and price simulator.
-5. Paste a mixed Turkish/English spreadsheet into bulk import; fix mapping;
-   preview and import.
-6. Export JSON/CSV, reset, restore the JSON backup, and verify counts.
-7. Open the report, print to PDF, and check the table and page breaks.
-8. Build and serve the app over HTTPS (or localhost), then test install,
-   offline reload and the update toast.
-9. Check the console for CSP violations and storage warnings.
-10. Test the iOS home-screen icon, safe areas and bottom navigation.
-
----
+installability, iOS safe areas, logo animation and reduced-motion behaviour
+were checked only by static inspection. `MANUAL_QA.md` is the phone checklist
+for everything static checks cannot prove. Do not treat a release as
+production-ready until that checklist passes.
 
 ## Decisions
 
@@ -420,9 +470,31 @@ release as production-ready.
   locally from Blobs.
 - **Manual service-worker versioning.** A build-free app cannot hash filenames
   automatically; bumping `VERSION` is the deliberate release step. The current
-  cache is `amon-static-v1.0.0`.
+  cache is `amon-static-v1.3.0`.
 - **Hand-written SVG charts.** Avoids a chart library and its payload, at the
-  cost of maintaining the small drawing layer.
+  cost of maintaining the small drawing layer. Daily bars, the product
+  breakdown and the donut each expose a hidden text table.
+- **No Phase 2 implementation yet.** Trendyol API sync, Telegram notifications
+  and automatic profit updates are documented as future work only; credentials
+  must never ship in the app.
+
+## Roadmap
+
+### Phase 1 — shipped
+
+Guided profit dashboard, help sheets, calculators, wizard, glossary, products,
+report, settings, bulk import, CSV/JSON, demo data, sale undo, TR/EN, themes,
+offline PWA, strict CSP, eye brand and pure-math tests.
+
+### Phase 2 — future, not now
+
+- Secure Trendyol seller API connection (seller ID, API key and secret)
+- Scheduled order sync and automatic profit updates
+- Telegram notifications for low profit, stock and returns
+
+Credentials must never be committed or stored in plain text in the app. Design
+the security and storage model before writing any Phase 2 code. Nothing in this
+repository implements Phase 2 today.
 
 ## Known limits
 

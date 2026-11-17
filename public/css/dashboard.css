@@ -291,7 +291,8 @@
 
 .daily-svg {
   width: 100%;
-  height: clamp(150px, 24vw, 210px);
+  height: auto;
+  aspect-ratio: 320 / 168;
   overflow: visible;
 }
 
@@ -742,5 +743,244 @@
 
   .sale-add {
     min-width: 44px;
+  }
+}
+
+/* Hero trend sparkline and quiet status */
+.hero-spark-wrap {
+  display: flex;
+  width: min(148px, 38%);
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--profit);
+}
+
+.hero-spark {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.hero-spark.is-loss {
+  color: var(--loss);
+}
+
+.spark-line {
+  color: inherit;
+}
+
+.hero-spark .spark-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.hero-spark.is-drawing .spark-line {
+  animation: spark-draw 900ms var(--ease) both;
+}
+
+.hero-spark.is-drawing .spark-area,
+.hero-spark.is-drawing .spark-dot {
+  animation: spark-fade 900ms 220ms var(--ease) both;
+}
+
+@keyframes spark-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes spark-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.spark-stop-top {
+  stop-color: currentColor;
+  stop-opacity: 0.22;
+}
+
+.spark-stop-bottom {
+  stop-color: currentColor;
+  stop-opacity: 0;
+}
+
+.hero-spark-caption {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-clear {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hero-status {
+  color: var(--text-2);
+}
+
+.hero-goal {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: var(--sp-4);
+}
+
+.hero-goal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hero-goal-bar {
+  height: 6px;
+}
+
+/* Chart polish */
+.chart-gridline {
+  stroke: var(--border);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+.chart-hit {
+  fill: transparent;
+  cursor: default;
+}
+
+.chart-value-label {
+  fill: var(--profit);
+  font-size: 9px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-value-label.is-loss {
+  fill: var(--loss);
+}
+
+.daily-plot {
+  position: relative;
+}
+
+.chart-tooltip {
+  position: absolute;
+  z-index: 2;
+  padding: 5px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-alt);
+  box-shadow: var(--shadow-1);
+  color: var(--text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.chart-bar-anim {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: bar-rise 240ms var(--ease) both;
+}
+
+.chart-bar-group.is-loss .chart-bar-anim {
+  transform-origin: center top;
+}
+
+@keyframes bar-rise {
+  from {
+    opacity: 0.2;
+    transform: scaleY(0.25);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+.grad-profit-top {
+  stop-color: var(--profit);
+  stop-opacity: 0.98;
+}
+
+.grad-profit-bottom {
+  stop-color: var(--profit);
+  stop-opacity: 0.5;
+}
+
+.grad-loss-top {
+  stop-color: var(--loss);
+  stop-opacity: 0.98;
+}
+
+.grad-loss-bottom {
+  stop-color: var(--loss);
+  stop-opacity: 0.5;
+}
+
+.grad-bar-profit-from {
+  stop-color: var(--profit);
+  stop-opacity: 0.62;
+}
+
+.grad-bar-profit-to {
+  stop-color: var(--profit);
+  stop-opacity: 1;
+}
+
+.grad-bar-loss-from {
+  stop-color: var(--loss);
+  stop-opacity: 0.62;
+}
+
+.grad-bar-loss-to {
+  stop-color: var(--loss);
+  stop-opacity: 1;
+}
+
+.donut-segment {
+  stroke-linecap: round;
+}
+
+.donut-anim {
+  animation: donut-fade 360ms var(--ease) both;
+}
+
+@keyframes donut-fade {
+  from {
+    opacity: 0;
+    stroke-width: 18;
+  }
+  to {
+    opacity: 1;
+    stroke-width: 24;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-spark.is-drawing .spark-line,
+  .hero-spark.is-drawing .spark-area,
+  .hero-spark.is-drawing .spark-dot,
+  .chart-bar-anim,
+  .donut-anim {
+    animation: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .hero-spark-wrap {
+    width: 104px;
+  }
+
+  .hero-spark-caption {
+    display: none;
   }
 }

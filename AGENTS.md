@@ -67,6 +67,7 @@ pretending to be official tax or marketplace advice.
 | `locales/en.js` | English UI dictionary; must mirror every Turkish key. |
 | `dom.js` | Tiny `el()` / `svg()` node builders; the only sanctioned DOM construction path. |
 | `icons.js` | Inline 1.75 px-stroke SVG icon set and brand mark. |
+| `eye.js` | Subtle pupil tracking for the living eye mark, disabled for reduced motion. |
 | `ui.js` | Shared buttons, dialogs, toasts, empty states, badges, page headers. |
 | `shell.js` | Sidebar, mobile bottom navigation, sticky topbar, warning banner, footer, skip link. |
 | `format.js` | Locale money, number, percent and date formatting plus editable input values. |
@@ -76,9 +77,18 @@ pretending to be official tax or marketplace advice.
 | `analytics.js` | Derivations over state: product rows, stock cover, monthly summary, daily series, units on a date. |
 | `product-actions.js` | Pure add/update/delete/duplicate/restore/price actions on state. |
 | `sales.js` | Pure daily-sale recording, merge, stock decrement and undo. |
-| `product-form.js` | Product editor dialog, validation, presets, live preview. Target for help buttons, calculators and warnings. |
-| `onboarding.js` | First-use welcome dialog (currently 3 steps). Target for the guided wizard. |
-| `charts.js` | Hand-written inline SVG product, daily and cost-breakdown charts with hidden text tables. |
+| `product-form.js` | Product editor dialog, validation, presets, help triggers, calculator launchers and live result preview. |
+| `help.js` | Accessible help sheet/popover, focus trap, Esc close and focus return. |
+| `locales/help.tr.js`, `locales/help.en.js` | Per-input help copy (what, where, example, mistake, optional range) and help UI labels. |
+| `locales/glossary.tr.js`, `locales/glossary.en.js` | Searchable glossary data, mirrored across languages. |
+| `calculators.js` | Pure ad-cost, return-rate and commission math plus input warnings. |
+| `calculators-ui.js` | Calculator dialogs and apply-to-field behaviour. |
+| `product-insights.js` | Plain-language result sentence, cost breakdown bars and warning hints. |
+| `onboarding.js` | Four-step first-use wizard with progress, live preview and compact-form skip. |
+| `charts.js` | Product profit bars and cost-breakdown donut with gradients, rounded caps and hidden text tables. |
+| `daily-chart.js` | Daily SVG bar chart, gridlines, value label, touch tooltip and hidden text table. |
+| `chart-utils.js` | Shared chart helpers, unique gradient ids and one-time draw-in tracking. |
+| `sparkline.js` | Hero seven-day profit sparkline with one-time draw-in. |
 | `csv.js` | CSV export and import mapping helpers. |
 | `bulk.js` | Pure bulk-import row parsing, validation and merge planning. |
 | `bulk-import.js` | Bulk-import dialog, file reading and result summary. |
@@ -88,10 +98,11 @@ pretending to be official tax or marketplace advice.
 
 | File | Responsibility |
 | --- | --- |
-| `dashboard.js` | Hero net-profit card, goal progress, stat cards, daily sales, charts, tips. |
+| `dashboard.js` | Hero net profit, goal progress, sparkline, status chips, stat cards, sales, charts and tips. |
 | `products.js` | Search/filter list, product cards, price simulator, empty states. |
 | `report.js` | Monthly report, summary table, printable layout. |
-| `settings.js` | Settings form, language/currency/theme, target margin, goal, VAT; validation export. |
+| `settings.js` | Settings form, help triggers, language/currency/theme, target margin, goal, VAT and wizard replay. |
+| `glossary.js` | Searchable glossary with deep-link target highlighting and live result count. |
 
 ### Styles (`public/css/`)
 
@@ -101,6 +112,7 @@ pretending to be official tax or marketplace advice.
 | `dashboard.css` | Hero, stats, goal, dashboard panels, responsive dashboard layout. |
 | `products.css` | Product cards, filters, simulator, badges, bulk import, product form extras. |
 | `screens.css` | Report and settings screens, onboarding, print styles. |
+| `guides.css` | Help sheets, glossary, calculators, wizard, live results, breakdowns and warnings. |
 
 ### Static assets and tooling
 
@@ -110,9 +122,10 @@ pretending to be official tax or marketplace advice.
 | `public/manifest.webmanifest` | PWA name, colors, standalone display and four icons (any + maskable). |
 | `public/sw.js` | Versioned cache, precache list, navigation fallback and update flow. |
 | `public/_headers` | Cloudflare security headers and CSP sent over HTTP. |
-| `public/icons/*` | Favicon SVG, Apple touch icon, 192/512 any and maskable PNGs. |
+| `public/icons/*` | Eye favicon SVG, Apple touch icon, 192/512 any and maskable PNGs. |
 | `scripts/serve.mjs` | Zero-dependency static server on port 4173. |
-| `scripts/check.mjs` | Syntax-checks every JS file and parses JSON manifests. Target for audit expansion. |
+| `scripts/check.mjs` | Syntax-checks every JS file and parses JSON manifests. |
+| `scripts/audit.mjs` | Verifies i18n/help/glossary parity, hard-coded strings, unsafe APIs, external URLs, imports, precache and icon dimensions. |
 | `scripts/generate-icons.mjs` | Zero-dependency PNG rasterizer for brand icons. |
 | `scripts/size.mjs` | Measures initial code transfer, raw/gzip/Brotli. |
 | `tests/*.test.js` | `node --test` suites for pure logic, storage/migration, CSV, analytics and actions. |
@@ -153,8 +166,8 @@ pretending to be official tax or marketplace advice.
 ```bash
 cd ~/amon-app
 npm test            # node --test tests/*.test.js
-npm run check       # syntax + JSON checks (audit will extend this)
-node scripts/audit.mjs   # full static audit once added
+npm run check       # syntax + JSON checks
+npm run audit       # full static audit
 npm run serve       # http://localhost:4173
 npm run size        # initial transfer measurement
 npm run icons       # regenerate PWA/favicon PNGs from the mark
@@ -215,7 +228,8 @@ the security and storage model before writing any code.
 
 ### Near-term quality work
 
-The current brief: guided inputs and help sheets, three one-tap calculators,
-first-use wizard, searchable glossary, richer live results and warnings, a
-premium visual redesign, the eye logomark, polished states/motion, an automated
-audit and a manual phone QA checklist. See `PROGRESS.md` for milestone state.
+The guided-input and premium-UI brief is implemented: help sheets, three
+calculators, wizard, glossary, live results and warnings, the eye logomark,
+hero/chart polish, states/motion, `scripts/audit.mjs` and `MANUAL_QA.md`.
+Next is the manual phone pass. See `PROGRESS.md` for current state and
+unverified items.

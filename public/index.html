@@ -22,19 +22,30 @@
 <body>
   <div id="app">
     <div class="boot" aria-busy="true" aria-label="Amon">
-      <svg class="brand-mark boot-logo" viewBox="0 0 64 64" data-living="true" aria-hidden="true" focusable="false">
-        <path class="eye-outline" d="M4.5 32C12.5 17.5 21.5 11 32 11s19.5 6.5 27.5 21C51.5 46.5 42.5 53 32 53S12.5 46.5 4.5 32Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-        <g class="eye-open">
-          <g class="eye-inner">
-            <circle class="eye-iris" cx="32" cy="32" r="13" fill="none" stroke="currentColor" stroke-width="3"/>
-            <g class="eye-track">
-              <circle class="eye-pupil" cx="32" cy="32" r="6.6" fill="currentColor"/>
-              <path class="eye-trend" d="m28.6 34.3 3-3 2.2 2.2 4.2-5" fill="none" stroke="var(--surface)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle class="eye-shine" cx="28.1" cy="28.1" r="1.7" fill="var(--surface)"/>
+      <div class="boot-inner">
+        <svg class="brand-mark boot-logo" viewBox="0 0 64 64" data-living="true" aria-hidden="true" focusable="false">
+          <path class="eye-outline" d="M4.5 32C12.5 17.5 21.5 11 32 11s19.5 6.5 27.5 21C51.5 46.5 42.5 53 32 53S12.5 46.5 4.5 32Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <g class="eye-open">
+            <g class="eye-inner">
+              <circle class="eye-iris" cx="32" cy="32" r="13" fill="none" stroke="currentColor" stroke-width="3"/>
+              <g class="eye-track">
+                <circle class="eye-pupil" cx="32" cy="32" r="6.6" fill="currentColor"/>
+                <path class="eye-trend" d="m28.6 34.3 3-3 2.2 2.2 4.2-5" fill="none" stroke="var(--surface)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle class="eye-shine" cx="28.1" cy="28.1" r="1.7" fill="var(--surface)"/>
+              </g>
             </g>
           </g>
-        </g>
-      </svg>
+        </svg>
+        <div class="boot-skeleton" aria-hidden="true">
+          <span class="skeleton skeleton-line skeleton-sm"></span>
+          <span class="skeleton skeleton-line skeleton-xl"></span>
+          <span class="skeleton skeleton-line skeleton-md"></span>
+          <div class="skeleton-cards">
+            <span class="skeleton skeleton-card"></span>
+            <span class="skeleton skeleton-card"></span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>

@@ -83,6 +83,10 @@ const PATHS = {
     ['path', { d: 'M4 8v8l8 4 8-4V8M12 12v8' }],
   ],
   spark: [['path', { d: 'M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8' }]],
+  eye: [
+    ['path', { d: 'M2.5 12C5.4 7.4 8.4 5 12 5s6.6 2.4 9.5 7c-2.9 4.6-5.9 7-9.5 7S5.4 16.6 2.5 12Z' }],
+    ['circle', { cx: 12, cy: 12, r: 3 }],
+  ],
 };
 
 export function icon(name, { size = 20, className = '' } = {}) {

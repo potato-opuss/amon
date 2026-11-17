@@ -39,6 +39,19 @@ function navLink(item, t, route, mobile = false) {
   ]);
 }
 
+function offlineBanner(t) {
+  return el('div', {
+    class: 'offline-banner',
+    attrs: { role: 'status' },
+  }, [
+    icon('info', { size: 18 }),
+    el('p', {}, [
+      el('strong', { text: t('app.offline') }),
+      el('span', { text: t('app.offlineHint') }),
+    ]),
+  ]);
+}
+
 function warningBanner(warning, t) {
   if (!warning) return null;
   const key = warning === 'corruptStorage' ? 'app.corruptStorage' : 'app.storageUnavailable';
@@ -57,7 +70,7 @@ function warningBanner(warning, t) {
 }
 
 export function renderShell({
-  content, t, route, theme, language, warning,
+  content, t, route, theme, language, warning, offline = false,
 }) {
   const themeIcon = theme === 'dark' ? 'sun' : 'moon';
   const themeButton = iconButton(themeIcon, t('nav.themeToggle'), {
@@ -112,6 +125,7 @@ export function renderShell({
 
   const frame = el('div', { class: 'app-frame' }, [
     topbar,
+    offline ? offlineBanner(t) : null,
     warningBanner(warning, t),
     main,
     footer,

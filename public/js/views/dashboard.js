@@ -3,6 +3,7 @@ import { icon } from '../icons.js';
 import { button, emptyState, pageHeader, statusBadge } from '../ui.js';
 import { dailySeries, monthlySummary, productRows, unitsOnDate } from '../analytics.js';
 import { costBreakdownChart, dailyProfitChart, productProfitChart } from '../charts.js';
+import { heroSparkline } from '../sparkline.js';
 
 let chartPeriod = 7;
 let costProductId = null;
@@ -35,6 +36,9 @@ function animateMoney(node, value, money) {
 function heroCard(ctx, summary) {
   const loss = summary.totalNet < 0;
   const today = unitsOnDate(ctx.state);
+  const goal = ctx.state.settings.monthlyGoal;
+  const trend = dailySeries(ctx.state, 7);
+  const rate = goal > 0 ? Math.max(0, Math.min(1, summary.totalNet / goal)) : 0;
   const card = el('section', {
     class: ['card', 'dash-hero', loss ? 'is-loss' : ''].filter(Boolean).join(' '),
     attrs: {
@@ -50,18 +54,38 @@ function heroCard(ctx, summary) {
         }),
         el('p', { class: 'dash-hero-note', text: ctx.t('dashboard.hero.note') }),
       ]),
-      el('span', { class: 'dash-hero-mark', attrs: { 'aria-hidden': 'true' } }, [
-        icon('arrowUp', { size: 24 }),
-      ]),
+      heroSparkline({
+        days: trend.days,
+        money: ctx.money,
+        ariaLabel: ctx.t('dashboard.hero.sparkline'),
+      }),
     ]),
+    goal > 0
+      ? el('div', { class: 'hero-goal' }, [
+        el('div', { class: 'hero-goal-head' }, [
+          el('span', { text: ctx.t('dashboard.hero.goalProgress', { percent: ctx.percent(rate) }) }),
+          el('span', { class: 'money', text: ctx.money(goal) }),
+        ]),
+        el('progress', {
+          class: 'hero-goal-bar',
+          max: 100,
+          value: rate * 100,
+          attrs: { 'aria-label': ctx.t('dashboard.goal.aria', { percent: ctx.number(rate * 100) }) },
+        }),
+      ])
+      : null,
     el('div', { class: 'dash-hero-meta' }, [
       el('span', { class: 'hero-chip' }, [
         icon('calendar', { size: 16 }),
         el('span', { text: ctx.t('dashboard.sales.today', { count: today }) }),
       ]),
-      loss
-        ? statusBadge(ctx.t('dashboard.lossCount', { count: summary.lossCount }), 'loss')
-        : null,
+      el('span', { class: 'hero-chip hero-status' }, [
+        icon('eye', { size: 16 }),
+        el('span', { text: ctx.t('dashboard.hero.monitored', { count: summary.rows.length }) }),
+      ]),
+      summary.lossCount > 0
+        ? statusBadge(ctx.t('dashboard.hero.loss', { count: summary.lossCount }), 'loss')
+        : el('span', { class: 'hero-clear', text: ctx.t('dashboard.hero.noLoss') }),
       ctx.state.settings.vat.on
         ? el('span', { class: 'hero-vat', text: ctx.t('dashboard.hero.vatNote') })
         : null,
