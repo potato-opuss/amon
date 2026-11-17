@@ -74,11 +74,14 @@ export function autoMapping(rows, hasHeader) {
 }
 
 function percentFromCell(value, language = null) {
-  const text = String(value ?? '').trim().replace(/%$/, '').replace(/\s/g, '');
+  let text = String(value ?? '').trim().replace(/\s/g, '');
   if (!text) return 0;
+  const hasPercent = text.endsWith('%');
+  if (hasPercent) text = text.slice(0, -1);
   const parsed = parseDecimal(text, language);
   if (!Number.isFinite(parsed)) return NaN;
-  return parsed / 100;
+  // Accept both spreadsheet percent points (18) and fractional rates (0.18).
+  return hasPercent || Math.abs(parsed) > 1 ? parsed / 100 : parsed;
 }
 
 function integerFromCell(value, fallback = 0, language = null) {

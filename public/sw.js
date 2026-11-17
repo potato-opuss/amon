@@ -76,8 +76,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       try {
         const response = await fetch(event.request);
-        const cache = await caches.open(CACHE);
-        cache.put(INDEX, response.clone());
+        if (response.ok) {
+          const cache = await caches.open(CACHE);
+          await cache.put(INDEX, response.clone());
+        }
         return response;
       } catch {
         const cached = await caches.match(INDEX, { ignoreSearch: true });
@@ -94,7 +96,7 @@ self.addEventListener('fetch', (event) => {
       const response = await fetch(event.request);
       if (response.ok) {
         const cache = await caches.open(CACHE);
-        cache.put(event.request, response.clone());
+        await cache.put(event.request, response.clone());
       }
       return response;
     } catch {

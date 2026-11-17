@@ -90,6 +90,25 @@ test('locale-aware import reads Turkish grouping separators', () => {
   assert.equal(result.valid[0].payload.units, 1000);
 });
 
+test('percentage cells accept percent points, percent signs and fractions', () => {
+  const rows = [
+    ['name', 'price', 'cost', 'commission', 'returnRate'],
+    ['A', '10', '5', '18', '5'],
+    ['B', '10', '5', '18%', '0,5'],
+    ['C', '10', '5', '0,18', '0.18'],
+  ];
+  const result = mapRows(rows, ['name', 'price', 'cost', 'commission', 'returnRate'], {
+    hasHeader: true,
+    language: 'tr',
+  });
+  assert.equal(result.valid.length, 3);
+  assert.equal(result.valid[0].payload.commission, 0.18);
+  assert.equal(result.valid[1].payload.commission, 0.18);
+  assert.equal(result.valid[2].payload.commission, 0.18);
+  assert.equal(result.valid[1].payload.returnRate, 0.5);
+  assert.equal(result.valid[2].payload.returnRate, 0.18);
+});
+
 test('row numbers account for the header row', () => {
   const rows = [
     ['name', 'price', 'cost'],
