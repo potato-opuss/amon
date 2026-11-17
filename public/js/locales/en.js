@@ -31,6 +31,7 @@ export const en = {
   'common.notAvailable': '—',
   'common.updated': 'Updated',
   'common.continue': 'Continue',
+  'common.clear': 'Clear',
 
   'nav.label': 'Main navigation',
   'nav.dashboard': 'Dashboard',
@@ -165,6 +166,7 @@ export const en = {
   'products.stockOff': 'Stock tracking off',
   'products.stockCount': '{count} units in stock',
   'products.monthlyNet': 'Monthly net profit',
+  'products.netPerUnit': 'Net profit / unit',
   'products.breakEven': 'Break-even price',
   'products.suggested': 'Suggested price',
   'products.margin': 'Margin',
@@ -249,6 +251,12 @@ export const en = {
   'productForm.undoDelete': 'Restore product',
   'productForm.priceApplied': 'Price updated.',
   'productForm.maxProducts': 'You can add up to {count} products.',
+  'productForm.previewTitle': 'Live unit profit',
+  'productForm.previewNet': 'Net profit',
+  'productForm.previewMargin': 'Margin',
+  'productForm.previewHint': 'Estimate. Try it before saving.',
+  'productForm.previewEmpty': 'It updates as you enter prices and costs.',
+  'productForm.exampleNote': 'Example rates are starting points only.',
 
   'validate.required': 'This field is required.',
   'validate.number': 'Enter a valid number.',

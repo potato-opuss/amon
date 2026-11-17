@@ -30,6 +30,7 @@ export const tr = {
   'common.today': 'Bugün',
   'common.notAvailable': '—',
   'common.updated': 'Güncellendi',
+  'common.clear': 'Temizle',
   'common.continue': 'Devam et',
 
   'nav.label': 'Ana menü',
@@ -165,6 +166,7 @@ export const tr = {
   'products.stockOff': 'Stok takibi kapalı',
   'products.stockCount': '{count} adet stok',
   'products.monthlyNet': 'Aylık net kâr',
+  'products.netPerUnit': 'Birim net kâr',
   'products.breakEven': 'Başabaş fiyat',
   'products.suggested': 'Önerilen fiyat',
   'products.margin': 'Marj',
@@ -249,6 +251,12 @@ export const tr = {
   'productForm.undoDelete': 'Ürünü geri al',
   'productForm.priceApplied': 'Fiyat güncellendi.',
   'productForm.maxProducts': 'En fazla {count} ürün eklenebilir.',
+  'productForm.previewTitle': 'Anlık birim kâr',
+  'productForm.previewNet': 'Net kâr',
+  'productForm.previewMargin': 'Marj',
+  'productForm.previewHint': 'Tahmini değer. Kaydetmeden önce deneyin.',
+  'productForm.previewEmpty': 'Fiyat ve maliyetleri girdikçe güncellenir.',
+  'productForm.exampleNote': 'Örnek oranlar yalnızca başlangıç içindir.',
 
   'validate.required': 'Bu alan zorunlu.',
   'validate.number': 'Geçerli bir sayı girin.',
