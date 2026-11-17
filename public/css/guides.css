@@ -192,7 +192,7 @@ dialog.help-layer:not([open]) {
   .help-panel {
     position: fixed;
     width: 380px;
-    max-height: none;
+    max-height: min(72svh, 560px);
     border-radius: var(--radius);
     transform: translateY(-6px) scale(0.985);
   }
