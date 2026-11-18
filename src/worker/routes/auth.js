@@ -1,21 +1,6 @@
 import { authenticate, loginWithCode, logout, sessionCookie, clearSessionCookie } from '../auth.js';
 import { assertSameOrigin, clientIp, HttpError, json, readJson } from '../http.js';
-import { entitlements } from '../plans.js';
-
-function publicUser(user) {
-  return {
-    id: user.id,
-    username: user.telegram_username || null,
-    locale: user.locale,
-    plan: user.plan,
-    trialEndsAt: user.trial_ends_at,
-    quietStart: user.quiet_start,
-    quietEnd: user.quiet_end,
-    alertsMuted: Boolean(user.alerts_muted),
-    createdAt: user.created_at,
-    entitlements: entitlements(user),
-  };
-}
+import { publicUser } from '../user.js';
 
 export const authRoutes = [
   {

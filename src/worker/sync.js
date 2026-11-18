@@ -249,12 +249,41 @@ export async function recomputeOrder(env, orderId) {
   return statements.length;
 }
 
-export async function recomputeStore(env, storeId, limit = 500) {
-  const orders = await all(env.DB, `SELECT id FROM orders WHERE store_id = ?
-    ORDER BY updated_at DESC LIMIT ?`, [storeId, limit]);
-  let lines = 0;
-  for (const order of orders) lines += await recomputeOrder(env, order.id);
-  return { orders: orders.length, lines };
+export async function recomputeStore(env, storeId, limit = 300) {
+  const products = await all(env.DB, 'SELECT * FROM products WHERE store_id = ?', [storeId]);
+  const byId = new Map(products.map((row) => [row.id, row]));
+  const byBarcode = new Map(products.filter((row) => row.barcode).map((row) => [row.barcode, row]));
+  const bySku = new Map(products.filter((row) => row.merchant_sku).map((row) => [row.merchant_sku, row]));
+  const lines = await all(env.DB, `SELECT l.* FROM order_lines l
+    WHERE l.order_id IN (SELECT id FROM orders WHERE store_id = ?
+      ORDER BY updated_at DESC LIMIT ?) LIMIT 5000`, [storeId, limit]);
+  const statements = [];
+  for (const line of lines) {
+    const product = (line.product_id && byId.get(line.product_id))
+      || (line.barcode && byBarcode.get(line.barcode))
+      || (line.sku && bySku.get(line.sku))
+      || null;
+    const result = computeLine({
+      line: {
+        quantity: line.quantity,
+        sellerRevenueUnitMinor: line.unit_net_minor + line.unit_ty_discount_minor,
+        commissionRateBp: line.commission_rate_bp,
+        statusMapped: line.status_mapped,
+      },
+      product: productForEngine(product),
+    });
+    statements.push(statement(env.DB, `UPDATE order_lines SET
+      product_id = ?, revenue_minor = ?, commission_minor = ?, cost_minor = ?,
+      shipping_minor = ?, ad_minor = ?, other_minor = ?, profit_minor = ?,
+      cost_missing = ?, excluded = ?, updated_at = ? WHERE id = ?`,
+    [product?.id || null, result.revenueMinor, result.commissionMinor, result.costMinor,
+      result.shippingMinor, result.adMinor, result.otherMinor, result.profitMinor,
+      result.costMissing ? 1 : 0, result.excluded ? 1 : 0, Date.now(), line.id]));
+  }
+  for (let i = 0; i < statements.length; i += 100) {
+    await env.DB.batch(statements.slice(i, i + 100));
+  }
+  return { orders: new Set(lines.map((line) => line.order_id)).size, lines: lines.length };
 }
 
 function nextWindow(at, state) {
