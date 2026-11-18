@@ -92,8 +92,81 @@ No score is below 4, so no remediation pass was required.
 - Storage-quota and blocked-storage behaviour on real browsers.
 - Skeleton flash duration and perceived performance on a slow phone.
 
+## Phase 2 — "Real Profit Engine" (in progress)
+
+Goal: connected Live mode with real Trendyol orders, D1 storage, Telegram login
+and alerts. Local mode stays free, offline and unchanged.
+
+Plan and milestone order:
+
+1. Design-system pass for buttons, inputs, selects, segmented controls, toggles,
+   chips, badges, dialogs and states.
+2. D1 schema and migrations, query layer, AES-GCM credential crypto, D1-compatible
+   test shim.
+3. Telegram-code login, hashed sessions, cookie/CSRF/rate-limit rules.
+4. GET-only Trendyol adapter with host allowlist, cursor sync, backfill and
+   resumable sync state.
+5. Pure live profit engine over real order lines, cost matching, VAT and return
+   logic, integer kuruş.
+6. Telegram bot webhook, commands, digests, notification dedupe, quiet hours and
+   5-minute scheduler with a per-run budget.
+7. Live-mode UI: connect, overview, orders, products/cost missing, loss hunter,
+   stock cover, settings, privacy, local-product import.
+8. Security pass, audit expansion, docs, manual QA and final review.
+
+Constraints carried into Phase 2: no new npm dependencies; static app and Local
+mode must keep working with no bindings or secrets; every money value is an
+INTEGER in kuruş; marketplace calls are GET-only and host-allowlisted; customer
+personal data is never stored; credentials are encrypted at rest and never
+returned to the browser.
+
+### Live profit formula (documented decision)
+
+Trendyol's official order docs define discounts as:
+
+- `lineItemPrice = lineGrossAmount - lineItemSellerDiscount - lineItemTyDiscount`
+- `lineItemSellerDiscount` is funded by the seller.
+- `lineItemTyDiscount` is funded by Trendyol and "does not affect the seller's
+  revenue".
+
+Amon therefore uses **seller revenue = lineGrossAmount - lineItemSellerDiscount**
+(equivalently `lineItemPrice + lineItemTyDiscount`). The commission rate
+(`commission`, e.g. `13` = 13%) is applied to that seller revenue. Trendyol's
+docs give the rate but not an explicit commission basis; applying it to the
+seller's discounted selling price is recorded here as **UNVERIFIED** until
+checked against a real settlement statement. Amon labels every live number as an
+estimate for this reason.
+
+VAT and returns reuse Phase 1 logic:
+
+- If VAT mode is on for a product, its live revenue is made VAT-exclusive with
+  `revenue / (1 + vatRate)`; commission stays on the gross seller revenue
+  because marketplaces charge it on the VAT-inclusive price.
+- Delivered lines are final and get no extra return reserve.
+- Open/in-transit lines reserve the product return rate:
+  `(1 - r) * (revenue - cost - commission) - shipping - ad - other`.
+- Returned lines reverse revenue and product cost but keep shipping, ad and
+  other costs already spent.
+- Cancelled, unsupplied and split (`UnPacked`) lines contribute nothing.
+  Awaiting/Verified orders are held as pending and excluded from totals.
+
+Costs and fees are VAT-exclusive, matching Phase 1. Unknown cost excludes the
+line from totals and surfaces a count.
+
+### Trendyol status mapping
+
+| Trendyol status | Amon state | In totals |
+| --- | --- | --- |
+| `Created`, `Picking`, `Invoiced` | open | yes, return reserve |
+| `Shipped`, `AtCollectionPoint`, `UnDelivered` | in transit | yes, return reserve |
+| `Delivered` | delivered | yes, no reserve |
+| `Returned` | returned | negative shipping/ad/other |
+| `Cancelled`, `UnSupplied` | cancelled | no |
+| `UnPacked` | split | no |
+| `Awaiting`, `Verified` | pending | no |
+| unknown | pending | no |
+
 ## Next move
 
-Run `MANUAL_QA.md` on a real phone, fix anything it finds, then deploy from a
-compatible machine with `npx wrangler deploy`. Do not start Phase 2 work before
-that manual pass and a security/storage design for credentials.
+Finish the Phase 2 milestones listed above. Do not claim live-API verification
+without a real seller account and a compatible deploy environment.
