@@ -1,5 +1,5 @@
 import {
-  CURRENCIES, DEFAULT_LOW_STOCK, DEFAULT_SETTINGS, LANGUAGES, LIMITS,
+  CURRENCIES, DEFAULT_LOW_STOCK, DEFAULT_SETTINGS, LANGUAGES, LIMITS, MODES,
   SCHEMA_VERSION, STORAGE_KEY, THEMES,
 } from './config.js';
 import { clamp, parseDecimal } from './numbers.js';
@@ -112,6 +112,8 @@ function normalizeSettings(raw) {
       rate: clamp(numberOr(vat.rate, DEFAULT_SETTINGS.vat.rate), 0, 1),
     },
     onboardingComplete: settings.onboardingComplete === true,
+    mode: MODES.includes(settings.mode) ? settings.mode : DEFAULT_SETTINGS.mode,
+    liveImported: settings.liveImported === true,
   };
 }
 
@@ -181,8 +183,16 @@ function migrate0to1(raw) {
   return { ...raw, schemaVersion: 1, products, settings, dailyLog: raw.dailyLog || [] };
 }
 
+function migrate1to2(raw) {
+  const settings = isObject(raw.settings) ? { ...raw.settings } : {};
+  if (!MODES.includes(settings.mode)) settings.mode = 'local';
+  if (settings.liveImported === undefined) settings.liveImported = false;
+  return { ...raw, schemaVersion: 2, settings };
+}
+
 const MIGRATIONS = {
   0: migrate0to1,
+  1: migrate1to2,
 };
 
 export function migrateState(raw) {

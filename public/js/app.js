@@ -11,6 +11,10 @@ import {
 import { el } from './dom.js';
 import { renderShell } from './shell.js';
 import {
+  ensureLive, handleLiveClick, handleLiveSubmit, isLiveRoute, renderLive, setLiveHooks,
+} from './live/controller.js';
+import { currentStore, subscribe as subscribeLive } from './live/store.js';
+import {
   button, confirmDialog, emptyState, initToasts, openDialog, showToast,
 } from './ui.js';
 import { computeProfit } from './profit.js';
@@ -46,10 +50,12 @@ const viewRenderers = {
 };
 
 function routeFromHash() {
-  const match = /^#\/([a-z-]+)/.exec(window.location.hash);
-  return match && Object.prototype.hasOwnProperty.call(viewRenderers, match[1])
-    ? match[1]
-    : 'dashboard';
+  const hash = window.location.hash;
+  const liveMatch = /^#\/(live(?:\/[a-z-]+)?)\/?$/.exec(hash);
+  if (liveMatch && isLiveRoute(liveMatch[1])) return liveMatch[1];
+  const match = /^#\/([a-z-]+)/.exec(hash);
+  if (match && Object.prototype.hasOwnProperty.call(viewRenderers, match[1])) return match[1];
+  return state.settings.mode === 'live' ? 'live' : 'dashboard';
 }
 
 let currentRoute = routeFromHash();
@@ -121,9 +127,10 @@ function render({ focusMain = false, focusSelector = null } = {}) {
   applyDocument();
   const t = translator();
   const ctx = buildContext();
+  const liveRoute = isLiveRoute(currentRoute);
   let content;
   try {
-    content = viewRenderers[currentRoute](ctx);
+    content = liveRoute ? renderLive(ctx, currentRoute) : viewRenderers[currentRoute](ctx);
   } catch {
     content = renderError(t);
   }
@@ -135,6 +142,8 @@ function render({ focusMain = false, focusSelector = null } = {}) {
     language: state.settings.language,
     warning,
     offline,
+    live: liveRoute,
+    store: liveRoute ? currentStore() : null,
   });
   document.getElementById('app').replaceChildren(shell);
   if (focusMain) {
@@ -143,6 +152,7 @@ function render({ focusMain = false, focusSelector = null } = {}) {
   } else if (focusSelector) {
     document.querySelector(focusSelector)?.focus({ preventScroll: true });
   }
+  if (liveRoute) ensureLive(currentRoute).catch(() => {});
 }
 
 function onHashChange() {
@@ -607,7 +617,17 @@ document.addEventListener('click', (event) => {
   const target = event.target instanceof Element ? event.target.closest('[data-action]') : null;
   if (!target) return;
   const action = target.dataset.action;
-  if (action === 'theme-toggle') {
+  if (handleLiveClick(target)) return;
+  if (action === 'set-mode') {
+    const mode = target.dataset.mode === 'live' ? 'live' : 'local';
+    if (state.settings.mode !== mode) {
+      state.settings.mode = mode;
+      persist();
+    }
+    const nextHash = mode === 'live' ? '#/live' : '#/dashboard';
+    if (window.location.hash === nextHash) render({ focusMain: true });
+    else window.location.hash = nextHash;
+  } else if (action === 'theme-toggle') {
     state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
     saveAndRender({ focusSelector: '[data-action="theme-toggle"]' });
   } else if (action === 'dismiss-warning') {
@@ -675,6 +695,7 @@ document.addEventListener('input', (event) => {
 });
 
 document.addEventListener('submit', (event) => {
+  if (event.target instanceof HTMLFormElement && handleLiveSubmit(event.target, event)) return;
   if (event.target instanceof HTMLFormElement && event.target.id === 'settings-form') {
     event.preventDefault();
     submitSettings(event.target);
@@ -699,6 +720,16 @@ function syncConnection() {
 
 window.addEventListener('online', syncConnection);
 window.addEventListener('offline', syncConnection);
+
+setLiveHooks({
+  getState: () => state,
+  persist: () => {
+    if (!persist()) storageToast(translator());
+  },
+});
+subscribeLive(() => {
+  if (isLiveRoute(currentRoute)) render();
+});
 
 try {
   offline = typeof navigator !== 'undefined' && navigator.onLine === false;

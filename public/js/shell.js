@@ -1,7 +1,7 @@
 import { BRAND, getTagline } from './config.js';
 import { el } from './dom.js';
 import { brandMark, icon } from './icons.js';
-import { iconButton } from './ui.js';
+import { iconButton, statusBadge } from './ui.js';
 
 const NAV_ITEMS = [
   { route: 'dashboard', icon: 'dashboard' },
@@ -11,11 +11,26 @@ const NAV_ITEMS = [
   { route: 'settings', icon: 'settings' },
 ];
 
-function brandBlock(language, compact = false) {
+const LIVE_NAV = [
+  { route: 'live', label: 'nav.liveOverview', icon: 'dashboard' },
+  { route: 'live/orders', label: 'nav.liveOrders', icon: 'report' },
+  { route: 'live/products', label: 'nav.liveProducts', icon: 'products' },
+  { route: 'live/loss', label: 'nav.liveLoss', icon: 'alert' },
+  { route: 'live/stock', label: 'nav.liveStock', icon: 'stock' },
+  { route: 'live/settings', label: 'nav.liveSettings', icon: 'settings' },
+];
+
+const LIVE_MOBILE = LIVE_NAV.filter((item) => item.route !== 'live/stock');
+
+function homeHref(live) {
+  return live ? '#/live' : '#/dashboard';
+}
+
+function brandBlock(language, live, compact = false) {
   const mark = brandMark({ size: compact ? 30 : 36 });
   return el('a', {
     class: compact ? 'brand mobile-brand' : 'brand',
-    attrs: { href: '#/dashboard', 'aria-label': BRAND.name },
+    attrs: { href: homeHref(live), 'aria-label': BRAND.name },
   }, [
     mark,
     el('span', { class: 'brand-copy' }, [
@@ -35,7 +50,27 @@ function navLink(item, t, route, mobile = false) {
     },
   }, [
     icon(item.icon, { size: mobile ? 22 : 20 }),
-    el('span', { text: t(`nav.${item.route}`) }),
+    el('span', { text: item.label ? t(item.label) : t(`nav.${item.route}`) }),
+  ]);
+}
+
+function modeButton(t, mode, label, active) {
+  return el('button', {
+    type: 'button',
+    class: ['segmented-btn', active ? 'is-active' : ''].filter(Boolean).join(' '),
+    dataset: { action: 'set-mode', mode },
+    attrs: { 'aria-pressed': active ? 'true' : 'false' },
+    text: label,
+  });
+}
+
+function modeSwitch(t, live) {
+  return el('div', {
+    class: 'segmented mode-switch',
+    attrs: { role: 'group', 'aria-label': t('nav.mode') },
+  }, [
+    modeButton(t, 'local', t('nav.modeLocal'), !live),
+    modeButton(t, 'live', t('nav.modeLive'), live),
   ]);
 }
 
@@ -69,8 +104,25 @@ function warningBanner(warning, t) {
   ]);
 }
 
+function statusChip(t, live, store) {
+  if (!live) {
+    return el('span', { class: 'local-chip' }, [
+      el('span', { class: 'local-dot', attrs: { 'aria-hidden': 'true' } }),
+      el('span', { text: t('app.localOnly') }),
+    ]);
+  }
+  return el('span', { class: 'live-chip' }, [
+    statusBadge(t('live.badge.connected'), 'accent'),
+    el('span', {
+      class: 'live-chip-store',
+      text: store ? store.name : t('app.liveDisconnected'),
+    }),
+  ]);
+}
+
 export function renderShell({
   content, t, route, theme, language, warning, offline = false,
+  live = false, store = null,
 }) {
   const themeIcon = theme === 'dark' ? 'sun' : 'moon';
   const themeButton = iconButton(themeIcon, t('nav.themeToggle'), {
@@ -78,8 +130,10 @@ export function renderShell({
     variant: 'ghost',
     className: 'theme-button',
   });
-  const navItems = NAV_ITEMS.map((item) => navLink(item, t, route));
-  const mobileItems = NAV_ITEMS.map((item) => navLink(item, t, route, true));
+  const items = live ? LIVE_NAV : NAV_ITEMS;
+  const mobileItems = live ? LIVE_MOBILE : NAV_ITEMS;
+  const navItems = items.map((item) => navLink(item, t, route));
+  const mobileNav = mobileItems.map((item) => navLink(item, t, route, true));
   const main = el('main', {
     id: 'main-content',
     class: 'main',
@@ -94,34 +148,36 @@ export function renderShell({
   });
 
   const sidebar = el('aside', { class: 'sidebar' }, [
-    brandBlock(language),
+    brandBlock(language, live),
     el('nav', { class: 'nav-list', attrs: { 'aria-label': t('nav.label') } }, navItems),
     el('div', { class: 'sidebar-foot' }, [
       el('span', { class: 'local-dot', attrs: { 'aria-hidden': 'true' } }),
-      el('span', { text: t('app.localOnly') }),
+      el('span', {
+        text: live
+          ? (store ? t('app.liveConnected') : t('app.liveDisconnected'))
+          : t('app.localOnly'),
+      }),
     ]),
   ]);
 
   const topbar = el('header', { class: 'topbar' }, [
-    brandBlock(language, true),
+    brandBlock(language, live, true),
     el('div', { class: 'topbar-actions' }, [
-      el('span', { class: 'local-chip' }, [
-        el('span', { class: 'local-dot', attrs: { 'aria-hidden': 'true' } }),
-        el('span', { text: t('app.localOnly') }),
-      ]),
+      modeSwitch(t, live),
+      statusChip(t, live, store),
       themeButton,
     ]),
   ]);
 
   const footer = el('footer', { class: 'site-footer' }, [
-    el('span', { text: t('footer.local') }),
+    el('span', { text: live ? t('footer.live') : t('footer.local') }),
     el('span', { class: 'footer-brand', text: `${BRAND.name} — ${getTagline(language)}` }),
   ]);
 
   const bottomNav = el('nav', {
     class: 'bottom-nav',
     attrs: { 'aria-label': t('nav.label') },
-  }, mobileItems);
+  }, mobileNav);
 
   const frame = el('div', { class: 'app-frame' }, [
     topbar,

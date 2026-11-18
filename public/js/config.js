@@ -11,7 +11,7 @@ export function getTagline(language) {
 }
 
 export const STORAGE_KEY = 'amon.state';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const LANGUAGES = Object.freeze(['tr', 'en']);
 export const CURRENCIES = Object.freeze(['TRY', 'USD', 'EUR']);
@@ -30,7 +30,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
   monthlyGoal: 0,
   vat: Object.freeze({ on: false, rate: 0.2 }),
   onboardingComplete: false,
+  mode: 'local',
+  liveImported: false,
 });
+
+export const MODES = Object.freeze(['local', 'live']);
 
 export const LIMITS = Object.freeze({
   maxNameLength: 200,

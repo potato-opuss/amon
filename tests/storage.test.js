@@ -4,7 +4,7 @@ import {
   DataError, createDefaultState, loadState, migrateState, parseStateJSON,
   resetState, saveState, serializeState,
 } from '../public/js/storage.js';
-import { STORAGE_KEY } from '../public/js/config.js';
+import { SCHEMA_VERSION, STORAGE_KEY } from '../public/js/config.js';
 
 class MemoryStorage {
   constructor() { this.map = new Map(); }
@@ -33,7 +33,7 @@ const product = (overrides = {}) => ({
 });
 
 const stateFixture = () => ({
-  schemaVersion: 1,
+  schemaVersion: SCHEMA_VERSION,
   settings: {
     language: 'en',
     currency: 'USD',
@@ -42,6 +42,8 @@ const stateFixture = () => ({
     monthlyGoal: 5000,
     vat: { on: true, rate: 0.2 },
     onboardingComplete: true,
+    mode: 'local',
+    liveImported: false,
   },
   products: [product()],
   dailyLog: [{ date: '2026-01-02', productId: 'p1', units: 3 }],
@@ -49,7 +51,7 @@ const stateFixture = () => ({
 
 test('default state has the expected shape', () => {
   const state = createDefaultState();
-  assert.equal(state.schemaVersion, 1);
+  assert.equal(state.schemaVersion, SCHEMA_VERSION);
   assert.deepEqual(state.products, []);
   assert.deepEqual(state.dailyLog, []);
   assert.ok(state.settings);
@@ -88,7 +90,7 @@ test('unversioned legacy records are migrated', () => {
     }],
     dailyLog: [],
   });
-  assert.equal(migrated.schemaVersion, 1);
+  assert.equal(migrated.schemaVersion, SCHEMA_VERSION);
   assert.equal(migrated.products[0].commission, 0.18);
   assert.equal(migrated.products[0].returnRate, 0.04);
   assert.equal(migrated.settings.onboardingComplete, true);
@@ -98,7 +100,7 @@ test('unversioned legacy records are migrated', () => {
 test('invalid stored values are sanitized instead of crashing', () => {
   const storage = new MemoryStorage();
   storage.setItem(STORAGE_KEY, JSON.stringify({
-    schemaVersion: 1,
+    schemaVersion: SCHEMA_VERSION,
     settings: { language: 'xx', currency: 'XXX', theme: 'neon', targetMargin: 9, monthlyGoal: -3 },
     products: [
       { name: '   ', price: 1 },
@@ -123,13 +125,34 @@ test('invalid stored values are sanitized instead of crashing', () => {
   assert.equal(loaded.state.settings.monthlyGoal, 0);
 });
 
+test('version 1 data migrates to version 2 with local mode defaults', () => {
+  const migrated = migrateState({
+    schemaVersion: 1,
+    settings: { language: 'en', onboardingComplete: true },
+    products: [],
+    dailyLog: [],
+  });
+  assert.equal(migrated.schemaVersion, SCHEMA_VERSION);
+  assert.equal(migrated.settings.mode, 'local');
+  assert.equal(migrated.settings.liveImported, false);
+
+  const preserved = migrateState({
+    schemaVersion: 1,
+    settings: { mode: 'live', liveImported: true },
+    products: [],
+    dailyLog: [],
+  });
+  assert.equal(preserved.settings.mode, 'live');
+  assert.equal(preserved.settings.liveImported, true);
+});
+
 test('future schema versions remain readable', () => {
   const storage = new MemoryStorage();
   storage.setItem(STORAGE_KEY, JSON.stringify({
     ...stateFixture(), schemaVersion: 99, futureField: true,
   }));
   const loaded = loadState(storage);
-  assert.equal(loaded.state.schemaVersion, 1);
+  assert.equal(loaded.state.schemaVersion, SCHEMA_VERSION);
   assert.equal(loaded.state.products[0].name, 'Test product');
 });
 

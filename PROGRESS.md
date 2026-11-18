@@ -8,13 +8,17 @@ Living project status. Update this after every milestone and before stopping.
 - Phase 1 is complete and deployed from `main` to Cloudflare Workers static
   assets.
 - The guided-input and premium-UI refinement phase is complete.
-- Tests: **89 passing** across 11 files (`npm test`).
-- `npm run check`: syntax-checks 46 JavaScript files and parses JSON.
+- Tests: **179 passing** across 23 files (`npm test`).
+- `npm run check`: syntax-checks 63 JavaScript files and parses JSON.
 - `npm run audit`: passes i18n/help/glossary parity, hard-coded strings, unsafe
-  APIs, external URLs, imports, precache and icon dimensions.
-- Code size: **361.7 KB raw / 103.4 KB gzip / 89.9 KB Brotli**, 46 files,
+  APIs, external URLs, imports, precache and icon dimensions (829 keys,
+  27 helped inputs, 71 precache paths).
+- Code size: **483.6 KB raw / 138.0 KB gzip / 120.2 KB Brotli**, 63 files,
   excluding the five PNG icons. Under the ~150 KB compressed budget.
-- Service-worker cache version: `1.3.0`.
+- Service-worker cache version: `2.0.0`.
+- Live mode front end is integrated: mode switch, Telegram login, store
+  connection, Today/Month hero, orders, products/cost gaps, loss hunter, stock
+  cover, settings and the privacy draft all share the Live store.
 - No browser is installed on this device. All visual, focus, PWA and animation
   claims are static/CSS/audit-level only until checked on a phone with
   `MANUAL_QA.md`.
@@ -29,6 +33,7 @@ Living project status. Update this after every milestone and before stopping.
 | 2026-11-17 | Design tokens and shell | New dark/light tokens, elevation, radii, type scale, five-item bottom nav, sticky compact header, glossary route and data; commit `82c8ae0`. |
 | 2026-11-17 | Eye logo and icons | Original almond-eye mark, lockup, open/blink/pupil life, favicon, 192/512 any and maskable PWA icons, boot/empty/print usage; commit `d2c2954`. |
 | 2026-11-17 | Guided help, calculators and wizard | Help data + native-dialog sheets/popovers, 44 px triggers on every input, three pure calculators with tests, plain-language results and warnings, four-step wizard, glossary deep links. |
+| 2026-11-18 | Live mode front end | Mode switch, Telegram-code login, read-only store connection, real Today/Month hero, order list with pagination, product cost editing and one-time local import, loss hunter, stock cover, live settings, privacy/KVKK draft, shared Live store with 45 s cache and error-retry guards, TR/EN strings and help, `live.css`; 4 formatting tests. |
 | 2026-11-18 | Store, product and account APIs | Read-only credential validation, AES-GCM storage, immediate disconnect deletion, product cost mapping with batched recompute, one-time product import, settings PATCH and full account deletion that removes every row; 7 route tests. |
 | 2026-11-18 | Telegram bot and scheduler | Telegram webhook with secret header, TR/EN commands, one-tap mute/unmute, digest alerts with cost-missing and loss warnings, quiet hours, daily 21:00 summary, atomic dedupe, and a bounded 5-minute scheduler with locks, backoff and fair ordering; 18 tests. |
 | 2026-11-18 | Live profit queries | Istanbul day/week/month ranges, integer-kuruş totals, daily series, per-order list, product/unmatched breakdown, loss hunter and stock cover APIs with owner-only store access; 7 route tests. |
@@ -53,8 +58,17 @@ Living project status. Update this after every milestone and before stopping.
 - Warnings are advisory and never block saving.
 - Ranges are examples, never claims of official rates.
 - The performance budget is measured as code transfer excluding icons.
-- No persisted data shape changed, so the schema stays at version 1.
-- Phase 2 (Trendyol API sync, Telegram, auto profit) is documented only.
+- Local storage schema moves to version 2 only to add `settings.mode` and
+  `settings.liveImported`; a version 1 payload migrates in place without
+  touching products or `dailyLog`.
+- Live totals are always integer kuruş and TRY, independent of the local
+  currency setting. Live money is never converted.
+- The Live profit formula follows the documented decisions: seller revenue is
+  `lineGrossAmount - lineItemSellerDiscount`, commission is applied to that
+  seller-discounted price, and commission basis remains UNVERIFIED until it is
+  reconciled with a real settlement statement.
+- Local mode remains free, offline and unchanged; Live mode is opt-in and
+  requires a connected store.
 
 ## Rubric scores (1–5)
 
