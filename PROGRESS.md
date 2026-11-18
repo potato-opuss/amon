@@ -29,6 +29,7 @@ Living project status. Update this after every milestone and before stopping.
 | 2026-11-17 | Design tokens and shell | New dark/light tokens, elevation, radii, type scale, five-item bottom nav, sticky compact header, glossary route and data; commit `82c8ae0`. |
 | 2026-11-17 | Eye logo and icons | Original almond-eye mark, lockup, open/blink/pupil life, favicon, 192/512 any and maskable PWA icons, boot/empty/print usage; commit `d2c2954`. |
 | 2026-11-17 | Guided help, calculators and wizard | Help data + native-dialog sheets/popovers, 44 px triggers on every input, three pure calculators with tests, plain-language results and warnings, four-step wizard, glossary deep links. |
+| 2026-11-18 | D1 schema, crypto and shim | Added the Phase 2 D1 schema, query helpers, AES-GCM credential crypto with key versioning, a node:sqlite D1 shim and 11 schema/crypto tests. |
 | 2026-11-18 | Control system pass | Unified button sizes/states (44/36 px, pressed, focus, disabled, inline spinner), input/select/segmented/chip/badge rhythm and reduced-motion rules. |
 | 2026-11-17 | Hero, charts, states and audit | Sparkline, tracked/loss chips, hero goal, chart gradients/gridlines/labels/tooltips/draw-in, loading skeleton, offline banner, press feedback, toast restyle, `scripts/audit.mjs`, `MANUAL_QA.md`. |
 
