@@ -1,0 +1,79 @@
+{
+  "hasMore": true,
+  "nextCursor": "cursor-invented-1",
+  "size": 2,
+  "content": [
+    {
+      "shipmentPackageId": 9000000000001,
+      "orderNumber": "1000000000001",
+      "shipmentPackageStatus": "Delivered",
+      "status": "Delivered",
+      "orderDate": 1762253333685,
+      "lastModifiedDate": 1762865408581,
+      "packageGrossAmount": 700.0,
+      "packageSellerDiscount": 70.0,
+      "packageTyDiscount": 0.0,
+      "packageTotalPrice": 630.0,
+      "customerFirstName": "Test",
+      "customerLastName": "Buyer",
+      "customerEmail": "test@example.invalid",
+      "customerId": 123456789,
+      "taxNumber": "11111111111",
+      "shipmentAddress": {
+        "fullName": "Test Buyer",
+        "phone": "5550000000",
+        "fullAddress": "1 Invented Street",
+        "city": "İstanbul"
+      },
+      "lines": [
+        {
+          "lineId": 7000000001,
+          "barcode": "868000000001",
+          "stockCode": "SKU-1",
+          "productName": "Invented Tray",
+          "quantity": 2,
+          "lineGrossAmount": 350.0,
+          "lineSellerDiscount": 35.0,
+          "lineTyDiscount": 0.0,
+          "lineUnitPrice": 315.0,
+          "vatRate": 20.0,
+          "commission": 13,
+          "orderLineItemStatusName": "Delivered",
+          "discountDetails": [
+            { "lineItemPrice": 315.0, "lineItemSellerDiscount": 35.0, "lineItemTyDiscount": 0.0 },
+            { "lineItemPrice": 315.0, "lineItemSellerDiscount": 35.0, "lineItemTyDiscount": 0.0 }
+          ]
+        }
+      ]
+    },
+    {
+      "shipmentPackageId": 9000000000002,
+      "orderNumber": "1000000000002",
+      "shipmentPackageStatus": "Cancelled",
+      "orderDate": 1762253333685,
+      "lastModifiedDate": 1762865408581,
+      "packageGrossAmount": 500.0,
+      "packageSellerDiscount": 0.0,
+      "packageTyDiscount": 75.0,
+      "packageTotalPrice": 425.0,
+      "customerFirstName": "Test",
+      "customerLastName": "Buyer",
+      "customerEmail": "test@example.invalid",
+      "lines": [
+        {
+          "lineId": 7000000002,
+          "barcode": "868000000002",
+          "stockCode": "SKU-2",
+          "productName": "Invented Lamp",
+          "quantity": 1,
+          "lineGrossAmount": 500.0,
+          "lineSellerDiscount": 0.0,
+          "lineTyDiscount": 75.0,
+          "lineUnitPrice": 425.0,
+          "commission": 10,
+          "orderLineItemStatusName": "Cancelled"
+        }
+      ]
+    }
+  ]
+}

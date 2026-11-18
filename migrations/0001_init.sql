@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS stores (
   backfill_done INTEGER NOT NULL DEFAULT 0,
   sync_lock_until INTEGER,
   backoff_until INTEGER NOT NULL DEFAULT 0,
+  failure_count INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   UNIQUE (user_id, marketplace, seller_id)
