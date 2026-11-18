@@ -11,21 +11,43 @@ export function button(label, {
   ariaLabel = null,
   className = '',
   attrs = {},
+  size = 'md',
+  busy = false,
 } = {}) {
   const children = [];
-  if (iconName) children.push(icon(iconName, { size: 18 }));
-  if (label) children.push(el('span', { text: label }));
+  if (iconName) children.push(icon(iconName, { size: 18, className: 'btn-icon-slot' }));
+  if (label) children.push(el('span', { class: 'btn-label', text: label }));
   return el('button', {
     type,
-    class: ['btn', `btn-${variant}`, className].filter(Boolean).join(' '),
+    class: ['btn', `btn-${variant}`, size === 'sm' ? 'btn-sm' : '', busy ? 'is-busy' : '', className]
+      .filter(Boolean).join(' '),
     dataset,
     disabled,
     attrs: {
       ...(action ? { 'data-action': action } : {}),
       ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
+      ...(busy ? { 'aria-busy': 'true' } : {}),
       ...attrs,
     },
   }, children);
+}
+
+/**
+ * Toggle a button's loading state without changing its label or width. The
+ * spinner sits in the same slot as the leading icon.
+ */
+export function setButtonBusy(node, busy, busyLabel = null) {
+  if (!node) return;
+  node.classList.toggle('is-busy', Boolean(busy));
+  if (busy) {
+    node.setAttribute('aria-busy', 'true');
+    node.disabled = true;
+    if (busyLabel) node.setAttribute('aria-label', busyLabel);
+  } else {
+    node.removeAttribute('aria-busy');
+    node.disabled = false;
+    if (busyLabel) node.removeAttribute('aria-label');
+  }
 }
 
 export function iconButton(iconName, label, {
@@ -34,6 +56,7 @@ export function iconButton(iconName, label, {
   dataset = {},
   disabled = false,
   className = '',
+  size = 'md',
 } = {}) {
   return button('', {
     iconName,
@@ -42,6 +65,7 @@ export function iconButton(iconName, label, {
     dataset,
     disabled,
     ariaLabel: label,
+    size,
     className: `btn-icon ${className}`.trim(),
   });
 }
