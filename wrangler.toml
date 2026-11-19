@@ -1,5 +1,20 @@
 name = "amon"
 compatibility_date = "2026-11-17"
+main = "src/worker/index.js"
 
+# Static app shell. The Worker is only invoked first for /api/*; every other
+# request is served directly from the asset layer.
 [assets]
 directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+# The scheduler is bounded and a no-op when D1 is not bound. Cloudflare cron
+# expressions are UTC; the Worker converts boundaries to Europe/Istanbul.
+[triggers]
+crons = ["*/5 * * * *"]
+
+# D1 is intentionally not declared here. A database id is deployment-specific
+# and a placeholder would fail validation or bind the wrong database. Add the
+# real [[d1_databases]] binding locally (never commit production ids) or in the
+# Cloudflare dashboard. See docs/PHASE2_SETUP.md for exact steps.
