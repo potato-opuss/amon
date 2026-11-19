@@ -812,7 +812,7 @@ export const tr = {
   'live.privacy.title': 'Gizlilik taslağı',
   'live.privacy.subtitle': 'Bu bir taslaktır; yayına almadan önce KVKK ve hukuk danışmanıyla gözden geçir.',
   'live.privacy.back': 'Geri',
-  'live.privacy.draft': 'Taslak metin. Yayın öncesi hukuki inceleme gerekir.',
+  'live.privacy.draft': 'Taslak metin. Yayın öncesi KVKK ve hukuk incelemesi gerekir.',
   'live.privacy.stored': 'Ne saklanır?',
   'live.privacy.storedBody': 'Sipariş numarası, paket numarası, sipariş tarihi, durum, ürün barkodu, SKU, ürün adı, adet, satış tutarı, komisyon, kargo ve iade bilgisi. Müşteri adı, adresi, telefonu, e-postası ve vergi numarası saklanmaz.',
   'live.privacy.credentials': 'Kimlik bilgileri',

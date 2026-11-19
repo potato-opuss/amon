@@ -134,7 +134,7 @@ if (trLive.join('|') !== enLive.join('|')) {
 }
 
 const liveHelpIds = [
-  'loginCode', 'sellerId', 'storeName', 'apiKey', 'apiSecret',
+  'loginCode', 'sellerId', 'storeName', 'apiKey', 'apiSecret', 'environment',
   'quietStart', 'quietEnd', 'cost', 'shipping', 'ad', 'other', 'stock', 'lowStockAt',
 ];
 for (const id of liveHelpIds) {

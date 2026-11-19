@@ -72,6 +72,7 @@ function credentialsForm(t) {
         label: t('live.connect.env'),
         input: environment,
         hint: t('live.connect.envHint'),
+        helpId: 'environment',
       }),
     ]),
     error,

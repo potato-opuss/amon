@@ -207,6 +207,13 @@ export const helpEn = {
     example: '“Main store” or “Outlet”.',
     mistake: 'Thinking it must match the official Trendyol name; any name works.',
   },
+  environment: {
+    title: 'Trendyol environment',
+    what: 'Which Trendyol API host Amon should read orders from.',
+    where: 'Choose Live (prod) for a real store; Test (stage) only for integration testing.',
+    example: 'Live (prod) for your normal seller account.',
+    mistake: 'Choosing Test for a real store; no real orders will arrive.',
+  },
   quietStart: {
     title: 'Quiet hours start',
     what: 'Alerts stop being sent from this hour.',

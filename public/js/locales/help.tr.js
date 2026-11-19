@@ -207,6 +207,13 @@ export const helpTr = {
     example: '“Ana mağaza” veya “Outlet”.',
     mistake: 'Trendyol’daki resmi adla aynı olması gerektiğini sanmak; istediğiniz adı kullanabilirsiniz.',
   },
+  environment: {
+    title: 'Trendyol ortamı',
+    what: 'Amon’un siparişleri hangi Trendyol API adresinden okuyacağı.',
+    where: 'Gerçek mağaza için Canlı (prod), yalnızca entegrasyon testi için Test (stage) seçin.',
+    example: 'Normal satıcı hesabınız için Canlı (prod).',
+    mistake: 'Gerçek mağaza için Test seçmek; gerçek sipariş gelmez.',
+  },
   quietStart: {
     title: 'Sessiz saat başlangıcı',
     what: 'Bu saatten itibaren bildirim gönderilmez.',

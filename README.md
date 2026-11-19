@@ -6,8 +6,10 @@ ads and returns into the number that actually matters: net profit per unit and
 per month.
 
 The app is a static, installable PWA built with plain HTML, CSS and modern
-JavaScript. There is no framework, build step, CDN, account, analytics or
-backend. All data stays in the browser.
+JavaScript. There is no framework, build step, CDN, analytics or npm
+dependency. Local mode is fully offline and stores everything in the browser.
+An optional Live mode adds a Cloudflare Worker, D1 and a read-only Trendyol
+connection; it stays disabled until you configure it.
 
 - Turkish (default) and English UI
 - TRY, USD and EUR formatting
@@ -17,6 +19,8 @@ backend. All data stays in the browser.
 - Guided help on every input, three one-tap calculators and a searchable glossary
 - First-use wizard, plain-language live profit results and gentle warnings
 - Original eye logomark, live charts and designed loading/empty/error/offline states
+- Optional Live mode: Telegram-code login, read-only Trendyol order sync, real
+  profit from order lines, cost gaps, loss hunter, stock cover and bot alerts
 - No dependencies: `npm install` is not required
 
 ---
@@ -119,6 +123,25 @@ units.
 - JSON backup/restore and product CSV export
 - Reset with confirmation
 - Product/import data counts
+
+### Live mode
+
+Live mode is opt-in. It needs a Cloudflare Worker with D1 and three secrets; see
+[`docs/PHASE2_SETUP.md`](docs/PHASE2_SETUP.md) for the exact runbook.
+
+- Telegram-code login (the bot sends a one-time 6-digit code).
+- Read-only Trendyol connection validated before saving. Credentials are
+  AES-GCM encrypted and never returned to the browser.
+- Orders arrive from a bounded scheduler, in 14-day windows, resumable and
+  idempotent. Backfill covers 30 days; nothing older than 90 days is requested.
+- Today/week/month profit, per-order lines, product cost mapping, cost-missing
+  counts, loss hunter and stock cover.
+- Telegram commands (`/bugun`, `/zarar`, `/durdur`, `/baslat`, `/test`,
+  `/yardim`) and quiet hours.
+- Disconnect deletes the store and all dependent rows immediately; account
+  deletion removes everything.
+- Every live figure is labelled an estimate. Commission basis is UNVERIFIED
+  until reconciled with a settlement statement.
 
 ### PWA and security
 
@@ -250,15 +273,84 @@ thousand four hundred ninety-nine, while `1,499` is a decimal; English uses
 the opposite convention. Invalid values are rejected rather than silently
 turned into zero.
 
+### Profit formula — Live mode (Trendyol)
+
+The Worker and browser share `public/js/live/profit-engine.js`. All amounts are
+integer **kuruş**; marketplace decimals are converted once, rounding half up,
+and never summed as floats.
+
+Trendyol order lines expose:
+
+| Field | Use |
+| --- | --- |
+| `lineGrossAmount` | Gross line price before discounts. |
+| `lineSellerDiscount` | Discount funded by the seller; reduces seller revenue. |
+| `lineTyDiscount` | Discount funded by Trendyol; does **not** reduce seller revenue. |
+| `lineUnitPrice` | Trendyol's computed line price; Amon uses it when present. |
+| `commission` | Commission rate as a percentage (e.g. `13` = 13%). |
+| `quantity`, `orderLineItemStatusName` | Unit count and line status. |
+| `barcode`, `stockCode`, `productName` | Cost matching and display only. |
+| `shipmentPackageId`, `orderNumber`, `shipmentPackageStatus`, `orderDate` | Order identity, status and date. |
+
+Amon computes:
+
+```text
+sellerRevenueUnit = lineGrossAmount − lineSellerDiscount
+                  = lineUnitPrice + lineTyDiscount
+commissionUnit    = round(sellerRevenueUnit × commission / 100)
+revenueUnit       = sellerRevenueUnit                    (VAT off)
+                  = round(sellerRevenueUnit × 100 / (100 + vatRate)) (VAT on)
+```
+
+`commissionUnit` is **not** reduced by VAT, because marketplaces charge
+commission on the VAT-inclusive price. The commission basis itself is
+**UNVERIFIED** until a real settlement statement is reconciled; the UI labels
+live profit as an estimate.
+
+Per line:
+
+```text
+delivered:   profit = revenue − cost − commission − shipping − ad − other
+open/transit: profit = round((1 − returnRate) × (revenue − cost − commission))
+                       − shipping − ad − other
+returned:    profit = −(shipping + ad + other)
+cancelled/split/pending: profit = 0 and excluded
+```
+
+Returned lines reverse revenue and product cost but keep fees already spent.
+Missing product cost sets `costMissing`, excludes the line from totals and
+surfaces a count; it is never treated as zero. Customer names, addresses,
+phones, emails and tax numbers are stripped before storage.
+
+Status mapping: `Created`/`Picking`/`Invoiced` → open;
+`Shipped`/`AtCollectionPoint`/`UnDelivered` → in transit; `Delivered` →
+delivered; `Returned` → returned; `Cancelled`/`UnSupplied` → cancelled;
+`UnPacked` → split; `Awaiting`/`Verified`/unknown → pending.
+
+### Live sync boundaries
+
+- Trendyol retains 3 months of orders and rejects a window longer than 14 days.
+  Amon requests 30 days at first, splits them into 14-day windows and clamps any
+  start date to 90 days.
+- Cursors are saved only after the page batch commits, and resume with the same
+  window. Upserts are idempotent on `(store_id, package_id)` and
+  `(order_id, line_id)`.
+- Day/week/month boundaries use Europe/Istanbul (UTC+3, no daylight saving).
+- Per-store leases prevent overlapping cron runs from syncing the same store.
+  `401`/`403` pauses the store as `invalid_credentials`; other failures back
+  off exponentially up to 30 minutes; `429` honours `Retry-After`.
+
 ---
 
 ## Data and privacy
+
+Local mode:
 
 - State is stored under the `amon.state` localStorage key and validated on
   every load.
 - Corrupt, missing, future-version or blocked storage falls back safely; the
   app can still run in memory and shows a storage warning.
-- No network request carries user data. The only requests are for the app’s
+- No network request carries user data. The only requests are for the app's
   own static assets on the same origin.
 - JSON backups contain all products, daily log entries and settings. Restoring
   a backup replaces the current state after confirmation.
@@ -266,6 +358,21 @@ turned into zero.
   currency before entering prices, or re-enter them.
 - Browser data clearing, private browsing and localStorage quotas can remove
   or block persistence. Export a JSON backup regularly.
+
+Live mode adds, only after you opt in:
+
+- A Telegram chat ID, username, locale, plan and alert settings.
+- AES-GCM-encrypted Trendyol API credentials and store metadata.
+- Profit-only order and line fields: package/order ids, barcode, SKU, product
+  name, quantities, amounts, commission, status and dates.
+- Hashed session ids, hashed IPs and short-lived rate-limit counters.
+
+Live mode never stores customer names, addresses, phones, emails or tax
+numbers. It has no advertising, analytics or third-party scripts. The Worker
+talks only to the exact Trendyol hosts and `api.telegram.org`. Disconnecting a
+store or deleting the account removes the related rows immediately, including
+the encrypted credentials. The in-app privacy notice is a **draft** and is
+marked for KVKK/legal review before public launch.
 
 Limits: 500 products, 5,000 daily log entries and 1,000 imported rows per
 batch. When the daily log exceeds its limit, the oldest entries are trimmed.
@@ -275,9 +382,9 @@ batch. When the daily log exceeds its limit, the oldest entries are trimmed.
 ## Deploy to Cloudflare Workers
 
 The repository is ready for a [Cloudflare Workers static-assets](https://developers.cloudflare.com/workers/static-assets/)
-deployment. It is a pure static site: there is **no build command**, no
-Worker script, and the asset directory is `public/`. No paid service is
-required.
+deployment. Local mode is a pure static site: there is no build command and the
+asset directory is `public/`. Live mode additionally runs the Worker bundled
+from `src/worker/index.js` and needs D1 plus three secrets.
 
 ### Direct upload with Wrangler
 
@@ -292,10 +399,25 @@ npx wrangler deploy
 ```toml
 name = "amon"
 compatibility_date = "2026-11-17"
+main = "src/worker/index.js"
 
 [assets]
 directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[triggers]
+crons = ["*/5 * * * *"]
 ```
+
+`run_worker_first` sends only `/api/*` through the Worker. Every other request,
+including the app shell, is served directly from the asset layer, so local mode
+still works without D1 or secrets.
+
+For Live mode, create D1, apply migrations, set secrets and register the
+Telegram webhook exactly as described in
+[`docs/PHASE2_SETUP.md`](docs/PHASE2_SETUP.md). The D1 binding name is `DB`; no
+database id is committed.
 
 After the first deploy, the app is available at
 `https://amon.<your-subdomain>.workers.dev`. HTTPS is provided by Workers, so
@@ -310,7 +432,10 @@ npx wrangler deploy --dry-run
 
 Connect a repository containing this folder to Workers Builds. Set the build
 command to *(empty)* and the deploy command to `npx wrangler deploy`; run it
-from the repository root. No environment variables or secrets are needed.
+from the repository root. Static-only hosting needs no environment variables.
+Live mode needs `ENCRYPTION_KEY`, `TELEGRAM_BOT_TOKEN` and
+`TELEGRAM_WEBHOOK_SECRET` set as Worker secrets, never as committed build
+variables.
 
 `public/_headers` is uploaded alongside the assets and applies the CSP and
 security headers. Workers static assets reads `_headers` from the asset
@@ -320,15 +445,17 @@ HTTP-only headers.
 
 ### Updating a release
 
-1. Bump `VERSION` in `public/sw.js` whenever precached files change.
-2. Run `npm test`, `npm run check`, `npm run audit` and `npm run size`.
+1. Run `npm run sw:hash` whenever precached files change. It stamps the build
+   hash and bumps the patch version when needed; the audit fails on a stale
+   hash.
+2. Run `npm test`, `npm run check`, `npm run audit` and `npm run secret-scan`.
 3. Deploy again. The old cache is deleted on activation, and open clients are
    offered a reload.
 
 The service worker uses relative URLs, so the app can live at a domain root or
 in a static subdirectory as long as the whole `public/` tree is deployed
 together. Hash-based routing (`#/dashboard`, `#/products`, `#/report`,
-`#/settings`) means no SPA rewrite rule is required.
+`#/settings`, `#/live/*`) means no SPA rewrite rule is required.
 
 ---
 
@@ -340,7 +467,7 @@ public/
   manifest.webmanifest    PWA metadata
   sw.js                   versioned offline cache
   _headers                Cloudflare Workers headers
-  css/                    design tokens, products, dashboard, screens, guides, print
+  css/                    design tokens, products, dashboard, screens, guides, live, print
   icons/                  eye favicon and PWA/platform icons
   js/
     app.js                routing, state actions, dialogs, import/export, offline
@@ -369,8 +496,15 @@ public/
     i18n.js               translator
     locales/              tr.js, en.js, help.*, glossary.*
     views/                dashboard, products, report, glossary, settings
-tests/                    node --test suites
-scripts/                  local server, check, audit, size report, icon generator
+    live/                 Live store, API client, views and shared profit engine
+src/
+  worker/                 Worker entry, routes, auth, sync, marketplaces, scheduler
+migrations/               forward-only D1 schema files, applied in order
+docs/
+  PHASE2_SETUP.md         BotFather, D1, secrets, webhook, verification, rollback
+tests/                    node --test suites and the node:sqlite D1 shim
+scripts/                  server, check, audit, secret scan, SW hash, webhook, icons
+wrangler.toml             Worker entry, assets routing and the five-minute cron
 MANUAL_QA.md              phone checklist for browser-level checks
 ```
 
@@ -382,25 +516,41 @@ MANUAL_QA.md              phone checklist for browser-level checks
 npm test
 npm run check
 npm run audit
+npm run secret-scan
 ```
 
-The pure suites cover number parsing and formatting, profit math (including
-losses, VAT, extreme inputs and impossible targets), storage migration and
-corruption, i18n key parity, help/glossary integrity, calculators, analytics,
-sale recording/undo, CSV handling, bulk import validation, product actions and
-demo data. The latest local run passed **89 tests across 11 files**.
+The suites cover number parsing and formatting, local and live profit math
+(including losses, VAT, returns, extremes and missing costs), storage migration
+and corruption, i18n key parity, help/glossary integrity, calculators,
+analytics, sale recording/undo, CSV and bulk import, product actions, demo
+data, auth and hashed sessions, Origin/CSRF checks, body limits, rate limits,
+credential encryption and deletion, Store/product/account routes, Trendyol
+parsing and SSRF allowlists, sync cursors/leases/backoff, the bounded
+scheduler, Telegram commands, Worker import closure and no-binding boot. The
+latest local run passed **199 tests across 26 files**.
 
-`npm run check` syntax-checks every JavaScript file and parses JSON.
+`npm run check` syntax-checks every JavaScript file (browser, Worker, scripts
+and tests) and parses JSON.
 `npm run audit` additionally verifies:
 
-- Turkish/English key parity, help-entry completeness and glossary references
-- help coverage for every product-form and settings input
+- Turkish/English key parity, help-entry completeness and glossary references,
+  including every `live.*` key and live input
+- help coverage for every product-form, settings and connection input
 - no hard-coded UI text outside the locale/help files
 - no `innerHTML`, `outerHTML`, `document.write`, `eval` or `new Function`
-- no unexpected external URLs
+- no unsafe Worker `console.*` call that could print a body, header or secret
+- no unexpected external URL, with exact marketplace host/GET/redirect rules
+- every Worker import resolves, is relative, explicit and free of Node built-ins
+- migrations are contiguous and apply cleanly to an empty SQLite database
+- Wrangler declares `main`, `ASSETS`, `/api/*` Worker-first routing and the cron,
+  with no placeholder D1 id
 - every HTML/manifest reference exists and is precached
-- every module imported from `app.js` resolves and is precached
+- the service-worker build hash matches the precached bytes
+- every browser module imported from `app.js` resolves and is precached
 - PNG icon dimensions and the manifest’s any/maskable icon set
+
+`npm run secret-scan` checks the working tree and full git history for private
+keys, bot tokens, cloud keys and assigned credentials.
 
 ### Size
 
@@ -409,10 +559,10 @@ surface. Latest measurement:
 
 | Measure | Size |
 | --- | ---: |
-| Files | 46 |
-| Raw | 361.7 KB |
-| Gzip | 103.4 KB |
-| Brotli | 89.9 KB |
+| Files | 63 |
+| Raw | 484.6 KB |
+| Gzip | 138.3 KB |
+| Brotli | 120.5 KB |
 
 That is below the ~150 KB compressed target for the code surface. The five PNG
 icons add about 184 KB and are fetched separately on install or platform
@@ -423,24 +573,28 @@ runtime code is loaded.
 
 Verified locally:
 
-- 89/89 pure-logic tests pass.
-- All 46 JavaScript files pass `node --check`; JSON manifests parse.
-- All 54 service-worker precache entries exist, and every manifest icon path
+- 199/199 tests pass across 26 files.
+- All 123 JavaScript files pass `node --check`; JSON manifests parse.
+- All 71 service-worker precache entries exist, and every manifest icon path
   exists.
-- The audit reports clean i18n/help/glossary parity, imports, precache and
-  icon dimensions.
+- The audit reports clean i18n/live/help/glossary parity, logging, imports,
+  migrations, Wrangler config, marketplace allowlist, precache, SW build hash
+  and icon dimensions.
+- The secret scan is clean across the working tree and full git history.
 - The local HTTP server returns the shell and assets and returns 404 for
   unknown paths.
 - No `innerHTML`, `outerHTML` or external runtime URLs in application source.
 
-**Not verified in a real browser:** this development environment has no
-browser installed. Visual layout at 360/390/768/desktop widths, console
-errors, focus traps and focus return, bottom sheets/popovers, chart tooltips,
-print/PDF output, service-worker install/update, offline reload, PWA
-installability, iOS safe areas, logo animation and reduced-motion behaviour
-were checked only by static inspection. `MANUAL_QA.md` is the phone checklist
-for everything static checks cannot prove. Do not treat a release as
-production-ready until that checklist passes.
+**Not verified in a real browser or against a live account:** this development
+environment has no browser, no compatible `workerd` and no Trendyol seller
+account. Visual layout at 360/390/768/desktop widths, console errors, focus
+traps and focus return, bottom sheets/popovers, chart tooltips, print/PDF
+output, service-worker install/update, offline reload, PWA installability, iOS
+safe areas, logo animation and reduced-motion behaviour were checked only by
+static inspection. The live Trendyol round trip, Telegram webhook delivery,
+commission settlement basis and D1 behaviour under real traffic are also
+unverified. `MANUAL_QA.md` is the phone checklist; `docs/PHASE2_SETUP.md` is the
+deployment runbook. Do not treat a release as production-ready until both pass.
 
 ## Decisions
 
@@ -469,14 +623,15 @@ production-ready until that checklist passes.
   styles, and no third-party runtime fetches. All downloads are generated
   locally from Blobs.
 - **Manual service-worker versioning.** A build-free app cannot hash filenames
-  automatically; bumping `VERSION` is the deliberate release step. The current
-  cache is `amon-static-v1.3.0`.
+  automatically; `npm run sw:hash` is the deliberate release step and the audit
+  fails on a stale build hash.
 - **Hand-written SVG charts.** Avoids a chart library and its payload, at the
   cost of maintaining the small drawing layer. Daily bars, the product
   breakdown and the donut each expose a hidden text table.
-- **No Phase 2 implementation yet.** Trendyol API sync, Telegram notifications
-  and automatic profit updates are documented as future work only; credentials
-  must never ship in the app.
+- **Live mode is separate and opt-in.** The Worker is only invoked for `/api/*`;
+  local mode keeps no account, no backend and no network. Live credentials are
+  encrypted at rest, never returned to the browser, and deleting the account
+  deletes every dependent row.
 
 ## Roadmap
 
@@ -486,21 +641,32 @@ Guided profit dashboard, help sheets, calculators, wizard, glossary, products,
 report, settings, bulk import, CSV/JSON, demo data, sale undo, TR/EN, themes,
 offline PWA, strict CSP, eye brand and pure-math tests.
 
-### Phase 2 — future, not now
+### Phase 2 — implemented, live verification pending
 
-- Secure Trendyol seller API connection (seller ID, API key and secret)
-- Scheduled order sync and automatic profit updates
-- Telegram notifications for low profit, stock and returns
+- Telegram-code login and hashed sessions
+- Read-only Trendyol order sync, encrypted credentials and D1 storage
+- Idempotent upserts, resumable 14-day windows, 90-day clamp and leases
+- Live dashboard, cost mapping, loss hunter, stock cover and privacy draft
+- Telegram commands, quiet hours and alert digests
+- Bounded five-minute scheduler with retry/backoff
 
-Credentials must never be committed or stored in plain text in the app. Design
-the security and storage model before writing any Phase 2 code. Nothing in this
-repository implements Phase 2 today.
+A real seller account, a Cloudflare deployment with D1/secrets, and the phone
+pass are still required. See `docs/PHASE2_SETUP.md` and `PROGRESS.md`.
 
 ## Known limits
 
 - **No real-browser verification yet** (see above).
-- **localStorage only:** no cross-device sync, no server backup, and quotas can
-  block writes. The app warns but cannot recover deleted browser data.
+- **Live mode needs a configured Worker.** Without D1/secrets every `/api/*`
+  route returns `503 backend_not_configured`; local mode is unaffected.
+- **Commission basis is UNVERIFIED** until reconciled with a Trendyol
+  settlement statement. Live profit is an estimate.
+- **Trendyol only.** No other marketplace adapter exists in Phase 2, and sync
+  is read-only: Amon never changes orders, prices or stock on the marketplace.
+- **No key rotation UI.** Rotating `ENCRYPTION_KEY` requires reconnecting every
+  store and invalidates all sessions.
+- **localStorage only in local mode:** no cross-device sync, no server backup,
+  and quotas can block writes. The app warns but cannot recover deleted browser
+  data.
 - **No historical unit economics:** charts recompute past days with current
   product prices and costs.
 - **No order-level ledger:** returns and fees are averages, not reconciled

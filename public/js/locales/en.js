@@ -812,7 +812,7 @@ export const en = {
   'live.privacy.title': 'Privacy draft',
   'live.privacy.subtitle': 'This is a draft; review it with KVKK and legal counsel before publishing.',
   'live.privacy.back': 'Back',
-  'live.privacy.draft': 'Draft text. Legal review is required before publishing.',
+  'live.privacy.draft': 'Draft text. KVKK and legal review are required before publishing.',
   'live.privacy.stored': 'What is stored?',
   'live.privacy.storedBody': 'Order number, package number, order date, status, product barcode, SKU, product name, quantity, sale amount, commission, shipping and return data. Customer names, addresses, phone numbers, emails and tax numbers are never stored.',
   'live.privacy.credentials': 'Credentials',

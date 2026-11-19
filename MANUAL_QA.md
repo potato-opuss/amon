@@ -7,6 +7,10 @@ in Turkish/dark and once in English/light unless a step says otherwise.
 Record the device, browser and date at the bottom. If something fails, note the
 screen, language, theme and exact steps.
 
+Section 12 and 13 need a deployed Worker, D1, secrets and a real Trendyol
+seller account. Every item there is prefixed **UNVERIFIED** until someone has
+actually observed it; do not mark one verified from a unit test or code review.
+
 ## 1. Install and first launch
 
 - [ ] Open the HTTPS URL in Safari or Chrome. The page loads with the eye mark,
@@ -164,6 +168,115 @@ screen, language, theme and exact steps.
 - [ ] Print the report to PDF. No navigation, buttons or toasts appear.
 - [ ] Update the app after a service-worker version bump. The update toast or
       reload path works and the cache does not stay stale.
+
+## 12. Live mode — connection and sync
+
+Treat every item in this section as **UNVERIFIED** until it has been observed
+on a real deployed Worker with a real seller account. A static check or a unit
+test does not turn these into verified behaviour.
+
+### Login
+
+- [ ] **UNVERIFIED** Open `#/live`. With no Worker configured, the app shows a
+      friendly "backend not configured" message, not a crash or blank screen.
+- [ ] **UNVERIFIED** With the Worker configured, the Telegram login screen
+      shows the three steps and a "Login code" field.
+- [ ] **UNVERIFIED** Send `/start` to the bot. A 6-digit code arrives once and
+      expires after 10 minutes.
+- [ ] **UNVERIFIED** Enter the code. The screen switches to the Live overview
+      and the session survives a reload.
+- [ ] **UNVERIFIED** Enter the same code twice. The second attempt fails with
+      "That code is invalid or expired."
+- [ ] **UNVERIFIED** Close the tab, reopen after 30 days (or clear the session
+      row), and confirm the app asks for a new code.
+- [ ] **UNVERIFIED** Inspect the session cookie in DevTools: `HttpOnly`,
+      `SameSite=Strict`, `Secure` on HTTPS, and no readable session value in
+      `localStorage`.
+
+### Connect and backfill
+
+- [ ] **UNVERIFIED** Enter a seller ID, API key and secret. "Connect and
+      verify" succeeds only for valid read credentials.
+- [ ] **UNVERIFIED** Enter a wrong secret. The form shows a friendly invalid
+      credentials message and nothing is stored.
+- [ ] **UNVERIFIED** Connect the same seller twice. The second attempt is
+      rejected or updates the existing store; no duplicate store appears.
+- [ ] **UNVERIFIED** After connecting, the message says the last 30 days load
+      in the background with no alerts.
+- [ ] **UNVERIFIED** Watch the store status until the backfill completes. It
+      should take several scheduler ticks, not one long request.
+- [ ] **UNVERIFIED** Confirm orders older than 30 days are not backfilled and
+      no request asks for data older than 90 days.
+- [ ] **UNVERIFIED** Kill the network mid-sync, then restore it. The next tick
+      resumes from the saved cursor/window without duplicating orders.
+- [ ] **UNVERIFIED** Reconnect with a `stage` store. Requests go to
+      `stageapigw.trendyol.com`, not the production host.
+
+### Profit, costs and stock
+
+- [ ] **UNVERIFIED** Open Orders. Each order shows package id, date, status,
+      revenue and live profit; no customer name, address, phone, email or tax
+      number is visible anywhere.
+- [ ] **UNVERIFIED** Compare one delivered order with the Trendyol panel: line
+      gross, seller discount, Trendyol discount, commission and quantity.
+- [ ] **UNVERIFIED** Set a product cost. The cost-missing count decreases and
+      the order profit recomputes after a refresh.
+- [ ] **UNVERIFIED** Leave a product without cost. Its lines are excluded from
+      totals and counted as "cost missing", never treated as zero profit.
+- [ ] **UNVERIFIED** Mark a line returned in the marketplace, wait for sync.
+      Revenue and product cost reverse; shipping/ad/other remain spent.
+- [ ] **UNVERIFIED** Cancel an order in the marketplace. It stops contributing
+      profit and does not send a second "new order" alert.
+- [ ] **UNVERIFIED** Open Loss hunter. Only products with negative real profit
+      appear.
+- [ ] **UNVERIFIED** Open Stock. Cover uses the last 30 days of live units and
+      handles zero sales without dividing by zero.
+- [ ] **UNVERIFIED** Switch TR ↔ EN on overview, orders, products, loss, stock,
+      settings and privacy. No key names or untranslated live copy appear.
+
+### Telegram alerts and settings
+
+- [ ] **UNVERIFIED** Send `/bugun`, `/zarar`, `/durdur`, `/baslat`, `/test` and
+      `/yardim` to the bot. Each replies in the account language.
+- [ ] **UNVERIFIED** `/test` delivers a test alert to the same chat.
+- [ ] **UNVERIFIED** Turn order alerts off in Live settings. A new order is not
+      sent while off; turning them on sends pending alerts.
+- [ ] **UNVERIFIED** Set quiet hours that include the current Istanbul time. No
+      alert arrives during the quiet window.
+- [ ] **UNVERIFIED** Set the same start and end hour. Quiet hours are off.
+- [ ] **UNVERIFIED** Send `/start` from a second Telegram account. It gets its
+      own user, trial and stores; neither account sees the other's data.
+
+### Disconnect, deletion and privacy
+
+- [ ] **UNVERIFIED** Open Privacy. The draft banner and KVKK review note are
+      visible in both languages.
+- [ ] **UNVERIFIED** Disconnect a store. Its credentials, orders, lines, sync
+      state and notifications are gone after a reload.
+- [ ] **UNVERIFIED** Delete the account. You are logged out and the login code
+      no longer works; a fresh `/start` creates a new empty account.
+- [ ] **UNVERIFIED** Confirm a deleted account's Telegram chat receives no
+      further alerts.
+- [ ] **UNVERIFIED** Check `/api/health`. It reports booleans only and never
+      echoes a key, token or secret.
+- [ ] **UNVERIFIED** Open DevTools Network and confirm the browser talks only
+      to the app origin, never directly to Trendyol or Telegram.
+
+## 13. Live mode — operational checks
+
+- [ ] **UNVERIFIED** Trigger the cron manually or wait five minutes. At most
+      three stores and four pages are processed per tick.
+- [ ] **UNVERIFIED** Force a `401`/`403` (rotate the API secret). The store
+      pauses as invalid credentials and sends one credentials alert, then stops
+      retrying every tick.
+- [ ] **UNVERIFIED** Force a `429`. The client retries twice with backoff and
+      then backs the store off; it does not spin.
+- [ ] **UNVERIFIED** Let two cron invocations overlap. A store is not synced
+      twice and no duplicate orders appear.
+- [ ] **UNVERIFIED** Check Workers logs. They contain only short labels such as
+      `api_error`, never a body, header, token or Telegram update.
+- [ ] **UNVERIFIED** After a deploy with a changed precached file, confirm the
+      service worker shows the new `VERSION`/build and offers a reload.
 
 ## Sign-off
 

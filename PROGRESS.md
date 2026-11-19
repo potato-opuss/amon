@@ -8,20 +8,25 @@ Living project status. Update this after every milestone and before stopping.
 - Phase 1 is complete and deployed from `main` to Cloudflare Workers static
   assets.
 - The guided-input and premium-UI refinement phase is complete.
-- Tests: **179 passing** across 23 files (`npm test`).
-- `npm run check`: syntax-checks 63 JavaScript files and parses JSON.
-- `npm run audit`: passes i18n/help/glossary parity, hard-coded strings, unsafe
-  APIs, external URLs, imports, precache and icon dimensions (829 keys,
-  27 helped inputs, 71 precache paths).
-- Code size: **483.6 KB raw / 138.0 KB gzip / 120.2 KB Brotli**, 63 files,
+- Phase 2 milestones 1–8 are implemented in the repository. Live end-to-end
+  verification against a real Trendyol account and a deployed Worker is still
+  pending.
+- Tests: **199 passing** across 26 files (`npm test`).
+- `npm run check`: syntax-checks 123 JavaScript files and parses JSON.
+- `npm run audit`: passes i18n/live/help/glossary parity, hard-coded strings,
+  unsafe APIs, Worker logging/imports, marketplace allowlist, migrations,
+  Wrangler config, external URLs, imports, precache, SW build hash and icon
+  dimensions (829 keys, 28 helped inputs, 15 glossary terms, 71 precache paths).
+- Code size: **484.6 KB raw / 138.3 KB gzip / 120.5 KB Brotli**, 63 files,
   excluding the five PNG icons. Under the ~150 KB compressed budget.
-- Service-worker cache version: `2.0.0`.
+- Service-worker cache version: `2.1.2` with a checked build hash.
 - Live mode front end is integrated: mode switch, Telegram login, store
   connection, Today/Month hero, orders, products/cost gaps, loss hunter, stock
   cover, settings and the privacy draft all share the Live store.
 - No browser is installed on this device. All visual, focus, PWA and animation
   claims are static/CSS/audit-level only until checked on a phone with
-  `MANUAL_QA.md`.
+  `MANUAL_QA.md`. Live flows also need a real seller account and deployment; see
+  `docs/PHASE2_SETUP.md`.
 
 ## Completed milestones
 
@@ -45,7 +50,9 @@ Living project status. Update this after every milestone and before stopping.
 | 2026-11-19 | Milestone 8 truth check | `node --check` passed on all 116 JS/MJS files under `public/`, `src/`, `scripts/` and `tests/`; `npm test` 179/179; `npm run check` 63 files; `npm run audit` 829 i18n keys, 27 helped inputs, 15 glossary terms, 56 browser modules, 71 precache paths. No failures to fix. |
 | 2026-11-19 | Milestone 8 bundle and config sanity | `wrangler.toml` now declares `main`, the `ASSETS` binding, `run_worker_first = ["/api/*"]` and a five-minute cron, and deliberately has no D1 binding or placeholder id. Added a recursive Worker import test and boot tests proving all feature APIs return `503 backend_not_configured` with no DB/secrets. |
 | 2026-11-19 | Milestone 8 security pass | Byte-capped streamed JSON bodies, account deletion now also removes user-scoped rate-limit rows, `.gitignore` covers `.dev.vars`, `.env*`, `*.pem`, `*.key` and `*.crt`, and `npm run secret-scan` scans the working tree plus full git history. Added tests for Origin/CSRF on every mutating route, credential-free store serialization, exact marketplace host/path allowlists, CSP `connect-src 'self'`, byte limits and SQL-shaped input. |
-| 2026-11-19 | Milestone 8 audit expansion | `npm run audit` now checks live.* i18n parity, the 13 live help inputs, no-payload Worker console calls, recursive Worker imports, exact marketplace hosts and GET-only/redirect-free requests, contiguous migrations applied to an empty SQLite database, Wrangler `main`/assets/cron and placeholder D1 ids, a service-worker build hash that must be refreshed with `npm run sw:hash`, plus the existing asset/import/precache checks. |
+| 2026-11-19 | Milestone 8 audit expansion | `npm run audit` now checks live.* i18n parity, the live help inputs, no-payload Worker console calls, recursive Worker imports, exact marketplace hosts and GET-only/redirect-free requests, contiguous migrations applied to an empty SQLite database, Wrangler `main`/assets/cron and placeholder D1 ids, a service-worker build hash that must be refreshed with `npm run sw:hash`, plus the existing asset/import/precache checks. |
+| 2026-11-19 | Milestone 8 docs and runbook | Added `docs/PHASE2_SETUP.md` (BotFather, D1 id, ordered migrations, three secrets and random generation, webhook script, `/test`, rollback), expanded `AGENTS.md` with the Worker/Live file map and Phase 2 rules, updated README with the Live formula and sync boundaries, marked the privacy notice for KVKK/legal review, and added exact Live tap-through steps to `MANUAL_QA.md`. |
+| 2026-11-19 | Milestone 8 risk review | Fixed `403` handling to pause a store as `invalid_credentials`, clamped backfill starts to Trendyol’s 90-day retention, persisted the cursor with its window so a bounded incremental run resumes the same range, and deduplicated repeated package ids within a page. Added tests for each, plus the existing idempotent upsert, 14-day window, Istanbul boundary, lease, backoff, kuruş rounding, cost-missing and cancelled/returned coverage. |
 
 ## Decisions locked in this phase
 
@@ -83,7 +90,7 @@ Living project status. Update this after every milestone and before stopping.
 | Consistency | 5 | One token set, one icon set, mirrored TR/EN strings and shared state patterns. |
 | Polish | 4 | Charts, states, motion and toasts are designed; browser-level rendering and timing remain unverified. |
 | Accessibility | 4 | 44 px targets, focus return/trap, live regions, labels and reduced motion are implemented; screen-reader behaviour is unverified. |
-| Performance | 5 | 89.9 KB Brotli code surface, no dependencies, no build step and no third-party runtime code. |
+| Performance | 5 | 120.5 KB Brotli code surface, no dependencies, no build step and no third-party runtime code. Live mode adds Worker CPU only when configured. |
 
 No score is below 4, so no remediation pass was required.
 
@@ -101,6 +108,16 @@ No score is below 4, so no remediation pass was required.
 - `scripts/audit.mjs` is regex-based. It catches the patterns we care about but
   is not a full parser; review new dynamic string sources manually.
 - Local-first storage still means one browser profile and manual JSON backups.
+- Live mode has never been run against a real Trendyol seller account, a real
+  D1 database or a deployed Telegram webhook. Commission basis, real status
+  transitions, backfill timing, worker CPU use and Telegram delivery remain
+  unverified.
+- `ENCRYPTION_KEY` rotation has no migration path. Rotating it makes existing
+  store credentials unreadable and invalidates all sessions; stores must be
+  reconnected.
+- Telegram is the only login method. A user who loses access to the Telegram
+  account loses the Amon account.
+- The privacy notice is a draft and must be reviewed under KVKK before launch.
 
 ## Unverified without a real browser
 
@@ -116,8 +133,16 @@ No score is below 4, so no remediation pass was required.
 - Real touch target sizes and safe-area behaviour with a notch.
 - Storage-quota and blocked-storage behaviour on real browsers.
 - Skeleton flash duration and perceived performance on a slow phone.
+- Live Telegram login, session cookie flags, code expiry and one-time use.
+- Live Trendyol validation, backfill, cursor resume, 401/403 pause, 429
+  backoff and overlapping cron runs.
+- Live profit against a real settlement statement, including the commission
+  basis and returned-line handling.
+- Telegram `/test`, command replies, quiet hours and digest delivery.
+- Disconnect and account-deletion effects on real D1 rows.
+- Worker CPU/subrequest use on the Free plan under a real sync load.
 
-## Phase 2 — "Real Profit Engine" (in progress)
+## Phase 2 — "Real Profit Engine" (implemented, verification pending)
 
 Goal: connected Live mode with real Trendyol orders, D1 storage, Telegram login
 and alerts. Local mode stays free, offline and unchanged.
@@ -193,5 +218,7 @@ line from totals and surfaces a count.
 
 ## Next move
 
-Finish the Phase 2 milestones listed above. Do not claim live-API verification
-without a real seller account and a compatible deploy environment.
+Run `docs/PHASE2_SETUP.md` on a compatible machine with a real Trendyol seller
+account, then complete sections 12–13 of `MANUAL_QA.md`. Do not claim live-API
+verification, Telegram delivery, D1 behaviour or phone layout without that
+run.
