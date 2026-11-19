@@ -42,6 +42,7 @@ Living project status. Update this after every milestone and before stopping.
 | 2026-11-18 | D1 schema, crypto and shim | Added the Phase 2 D1 schema, query helpers, AES-GCM credential crypto with key versioning, a node:sqlite D1 shim and 11 schema/crypto tests. |
 | 2026-11-18 | Control system pass | Unified button sizes/states (44/36 px, pressed, focus, disabled, inline spinner), input/select/segmented/chip/badge rhythm and reduced-motion rules. |
 | 2026-11-17 | Hero, charts, states and audit | Sparkline, tracked/loss chips, hero goal, chart gradients/gridlines/labels/tooltips/draw-in, loading skeleton, offline banner, press feedback, toast restyle, `scripts/audit.mjs`, `MANUAL_QA.md`. |
+| 2026-11-19 | Milestone 8 truth check | `node --check` passed on all 116 JS/MJS files under `public/`, `src/`, `scripts/` and `tests/`; `npm test` 179/179; `npm run check` 63 files; `npm run audit` 829 i18n keys, 27 helped inputs, 15 glossary terms, 56 browser modules, 71 precache paths. No failures to fix. |
 
 ## Decisions locked in this phase
 
