@@ -125,7 +125,9 @@ export function createTrendyolAdapter({ fetchImpl = fetch, now = Date.now } = {}
       orders: [],
       received: 0,
       status: response.status,
-      error: response.error?.code || (response.status === 401 ? 'invalid_credentials' : 'service_error'),
+      error: response.error?.code
+        || (response.status === 401 || response.status === 403 ? 'invalid_credentials'
+          : response.status === 429 ? 'rate_limited' : 'service_error'),
     };
   }
 

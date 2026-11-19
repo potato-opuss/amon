@@ -10,6 +10,7 @@ import {
 } from '../src/worker/marketplaces/client.js';
 
 const fixture = JSON.parse(readFileSync(join(process.cwd(), 'tests/fixtures/trendyol-orders.json'), 'utf8'));
+const NOW = 1763000000000;
 
 const FORBIDDEN = [
   'customerfirstname', 'customerlastname', 'customeremail', 'customerid',
@@ -101,6 +102,17 @@ test('validation maps 200, 401, 429 and network errors to friendly reasons', asy
   });
   const result = await offline.validate({ sellerId: '1', apiKey: 'k', apiSecret: 's' });
   assert.equal(result.reason, 'network_error');
+});
+
+test('sync page maps 401, 403 and 429 to stable retry reasons', async () => {
+  const make = (status) => createTrendyolAdapter({
+    fetchImpl: async () => new Response('{}', { status }),
+  }).page({ sellerId: '1', apiKey: 'k', apiSecret: 's', environment: 'prod' },
+    { start: NOW - 60_000, end: NOW, size: 1 });
+  assert.equal((await make(401)).error, 'invalid_credentials');
+  assert.equal((await make(403)).error, 'invalid_credentials');
+  assert.equal((await make(429)).error, 'rate_limited');
+  assert.equal((await make(500)).error, 'service_error');
 });
 
 test('adapter rejects non-GET methods and unknown hosts', async () => {

@@ -197,6 +197,72 @@ test('invalid credentials pause the store and notify once', async () => {
   assert.equal(await dueStores(env, NOW + 1000).then((rows) => rows.length), 0);
 });
 
+test('forbidden responses also pause the store instead of retrying forever', async () => {
+  const { env, db } = await seed({ backfillDays: 0 });
+  const denied = {
+    async page() { return { status: 403, error: 'invalid_credentials' }; },
+  };
+  const row = await storeRow(db);
+  await assert.rejects(
+    () => syncStore(env, row, { adapter: denied, now: NOW }),
+    (error) => error.code === 'invalid_credentials',
+  );
+  await markSyncFailure(env, row, { code: 'invalid_credentials' }, NOW);
+  assert.equal((await storeRow(db)).status, 'invalid_credentials');
+});
+
+test('a duplicated package in one page is stored once with one set of lines', async () => {
+  const { env, db } = await seed({ backfillDays: 0 });
+  const first = order({ packageId: 'pkg-dup', status: 'Shipped', statusMapped: 'in_transit' });
+  const second = order({ packageId: 'pkg-dup', status: 'Delivered', statusMapped: 'delivered' });
+  const result = await upsertPage(env, await storeRow(db), [first, second], {
+    notify: false, at: NOW,
+  });
+  assert.equal(result.inserted, 1);
+  assert.equal(result.updated, 0);
+  assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM orders').first('n'), 1);
+  assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM order_lines').first('n'), 1);
+  assert.equal(await db.prepare('SELECT status_mapped FROM orders').first('status_mapped'), 'delivered');
+});
+
+test('a stored backfill start is clamped to the marketplace three-month limit', async () => {
+  const { env, db } = await seed({ backfillDays: 200 });
+  const seen = [];
+  const page = { status: 200, hasMore: false, nextCursor: null, orders: [] };
+  const result = await syncStore(env, (await storeRow(db)), {
+    adapter: adapterFrom([page], seen), now: NOW,
+  });
+  assert.equal(result.done, false);
+  const { params } = seen[0];
+  assert.equal(params.start, NOW - 90 * 24 * 60 * 60 * 1000);
+  assert.ok(params.end - params.start <= 14 * 24 * 60 * 60 * 1000);
+});
+
+test('an incremental cursor resumes the same window after a bounded run', async () => {
+  const { env, db } = await seed({ backfillDays: 0, backfilled: true });
+  const firstSeen = [];
+  const pages = [
+    { status: 200, hasMore: true, nextCursor: 'c1', orders: [order({ packageId: 'pkg-9' })] },
+    { status: 200, hasMore: false, nextCursor: null, orders: [order({ packageId: 'pkg-10' })] },
+  ];
+  await syncStore(env, (await storeRow(db)), {
+    adapter: adapterFrom(pages, firstSeen), now: NOW, maxPages: 1,
+  });
+  const state = await db.prepare('SELECT * FROM sync_state WHERE store_id = ?').bind('s1').first();
+  assert.equal(state.cursor, 'c1');
+  assert.equal(state.window_start, NOW - 10 * 60 * 1000);
+  assert.equal(state.window_end, NOW);
+
+  const secondSeen = [];
+  const second = await syncStore(env, (await storeRow(db)), {
+    adapter: adapterFrom(pages.slice(1), secondSeen), now: NOW + 1000, maxPages: 1,
+  });
+  assert.equal(second.done, true);
+  assert.equal(secondSeen[0].params.cursor, 'c1');
+  assert.equal(secondSeen[0].params.start, firstSeen[0].params.start);
+  assert.equal(secondSeen[0].params.end, firstSeen[0].params.end);
+});
+
 test('locks prevent two cron runs from claiming the same store', async () => {
   const { env, db } = await seed();
   assert.equal(await claimStore(env, 's1', NOW), true);

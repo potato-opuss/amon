@@ -7,6 +7,12 @@ export const PAGE_SIZE = 50;
 export const MAX_PAGES_PER_RUN = 2;
 export const MAX_STORES_PER_RUN = 3;
 export const BACKFILL_DAYS = 30;
+/**
+ * Trendyol only serves order data from the last three months and rejects a
+ * query window longer than 14 days. Backfill asks for 30 days, but a stored or
+ * malicious start date is always clamped to the marketplace retention limit.
+ */
+export const MAX_LOOKBACK_DAYS = 90;
 export const WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 export const OVERLAP_MS = 10 * 60 * 1000;
 export const LOCK_MS = 2 * 60 * 1000;
@@ -56,8 +62,10 @@ async function ensureState(env, store, at) {
   const existing = await first(env.DB, 'SELECT * FROM sync_state WHERE store_id = ?', [store.id]);
   if (existing) return existing;
   const backfill = Number(store.backfill_done) !== 1;
+  const earliest = at - MAX_LOOKBACK_DAYS * 24 * 60 * 60 * 1000;
+  const stored = Number(store.backfill_start);
   const start = backfill
-    ? Number(store.backfill_start) || at - BACKFILL_DAYS * 24 * 60 * 60 * 1000
+    ? Math.max(Number.isSafeInteger(stored) ? stored : at - BACKFILL_DAYS * 24 * 60 * 60 * 1000, earliest)
     : null;
   const row = {
     store_id: store.id,
@@ -136,12 +144,22 @@ export async function upsertPage(env, store, orders, {
   notify = false, at = Date.now(),
 } = {}) {
   if (!orders.length) return { inserted: 0, updated: 0, newOrders: [] };
+  // Trendyol pages can repeat a package across cursor boundaries. Keep one
+  // row per package id so a duplicate cannot insert lines under two order ids.
+  const byPackage = new Map();
+  for (const order of orders) {
+    if (order && order.packageId !== undefined && order.packageId !== null) {
+      byPackage.set(String(order.packageId), order);
+    }
+  }
+  const unique = [...byPackage.values()];
+  if (!unique.length) return { inserted: 0, updated: 0, newOrders: [] };
   const index = await productIndex(env, store.id);
-  const known = await existingOrderIds(env, store.id, orders.map((order) => order.packageId));
+  const known = await existingOrderIds(env, store.id, unique.map((order) => order.packageId));
   const statements = [];
   const newOrders = [];
 
-  for (const order of orders) {
+  for (const order of unique) {
     const orderId = known.get(order.packageId) || uuid();
     const isNew = !known.has(order.packageId);
     if (isNew) newOrders.push(order);
@@ -215,7 +233,7 @@ export async function upsertPage(env, store, orders, {
   }
 
   await env.DB.batch(statements);
-  return { inserted: newOrders.length, updated: orders.length - newOrders.length, newOrders };
+  return { inserted: newOrders.length, updated: unique.length - newOrders.length, newOrders };
 }
 
 export async function recomputeOrder(env, orderId) {
@@ -337,7 +355,12 @@ export async function syncStore(env, store, {
 
     if (page.hasMore && page.nextCursor) {
       cursor = page.nextCursor;
-      current = { ...current, cursor };
+      // A cursor is only valid for the window it was issued for. Persist that
+      // window with the cursor so the next tick resumes the same range instead
+      // of pairing an old cursor with a fresh incremental slice.
+      current = {
+        ...current, cursor, window_start: start, window_end: end,
+      };
       await saveState(env, store.id, { ...current }, now);
       continue;
     }
@@ -357,11 +380,13 @@ export async function syncStore(env, store, {
     await saveState(env, store.id, current, now);
   }
 
-  const finishedBackfill = current.mode === 'incremental';
+  const pendingCursor = Boolean(current.cursor);
+  const finishedBackfill = current.mode === 'incremental' && !pendingCursor;
+  const backfillDone = Number(store.backfill_done) === 1 || current.mode === 'incremental';
   await run(env.DB, `UPDATE stores SET last_sync_at = ?, status = 'active',
     last_error = NULL, failure_count = 0,
     backfill_done = ?, updated_at = ? WHERE id = ?`,
-  [now, finishedBackfill ? 1 : 0, now, store.id]);
+  [now, backfillDone ? 1 : 0, now, store.id]);
   if (finishedBackfill) {
     await saveState(env, store.id, {
       mode: 'incremental', cursor: null, window_start: null, window_end: null,
