@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import { computeBuild, readCore } from './sw-build.mjs';
 import { tr } from '../public/js/locales/tr.js';
 import { en } from '../public/js/locales/en.js';
 import { helpTr, helpUiTr } from '../public/js/locales/help.tr.js';
@@ -10,6 +12,8 @@ import { glossaryEn } from '../public/js/locales/glossary.en.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = join(ROOT, 'public');
+const SRC = join(ROOT, 'src');
+const MIGRATIONS = join(ROOT, 'migrations');
 const problems = [];
 const notes = [];
 const fail = (message) => problems.push(message);
@@ -37,6 +41,7 @@ function readdir(directory) {
 const publicFiles = walk(PUBLIC);
 const jsFiles = publicFiles.filter((file) => file.endsWith('.js'));
 const textFiles = publicFiles.filter((file) => /\.(js|css|html|webmanifest|svg)$/.test(file));
+const workerFiles = walk(SRC).filter((file) => file.endsWith('.js'));
 
 /* I18n parity ------------------------------------------------------------ */
 
@@ -117,6 +122,27 @@ for (const id of helped) {
 }
 notes.push(`help: ${helped.size} inputs have entries, ${glossaryIds.length} glossary terms`);
 
+/* Live-mode parity and help ---------------------------------------------- */
+
+const trLive = trKeys.filter((key) => key.startsWith('live.'));
+const enLive = enKeys.filter((key) => key.startsWith('live.'));
+if (!trLive.length) fail('live i18n: no live.* keys found');
+if (trLive.join('|') !== enLive.join('|')) {
+  fail(`live i18n: TR has ${trLive.length} keys but EN has ${enLive.length}`);
+} else {
+  notes.push(`live i18n: ${trLive.length} live.* keys mirrored in TR and EN`);
+}
+
+const liveHelpIds = [
+  'loginCode', 'sellerId', 'storeName', 'apiKey', 'apiSecret',
+  'quietStart', 'quietEnd', 'cost', 'shipping', 'ad', 'other', 'stock', 'lowStockAt',
+];
+for (const id of liveHelpIds) {
+  if (!helpTr[id]) fail(`live help: no TR entry for "${id}"`);
+  if (!helpEn[id]) fail(`live help: no EN entry for "${id}"`);
+}
+notes.push(`live help: ${liveHelpIds.length} live inputs covered in both languages`);
+
 /* Unsafe APIs ------------------------------------------------------------ */
 
 const unsafe = [
@@ -133,6 +159,53 @@ for (const file of jsFiles) {
     if (rule.pattern.test(source)) fail(`unsafe: ${rel(file)} uses ${rule.label}`);
   }
 }
+
+/* Worker logging --------------------------------------------------------- */
+
+const allowedConsole = new Set([
+  "console.error('api_error', error?.name || 'Error');",
+  "console.error('scheduled_error', error?.name || 'Error');",
+  "console.error('telegram_update_failed');",
+]);
+for (const file of workerFiles) {
+  const path = relative(ROOT, file).split('\\').join('/');
+  for (const line of read(file).split('\n')) {
+    if (!line.includes('console.')) continue;
+    if (!allowedConsole.has(line.trim())) {
+      fail(`logging: ${path} has an unapproved console call: ${line.trim()}`);
+    }
+  }
+}
+notes.push(`logging: ${workerFiles.length} Worker files use only no-payload console calls`);
+
+/* Worker imports --------------------------------------------------------- */
+
+const workerEntry = join(SRC, 'worker/index.js');
+const workerSeen = new Set();
+const workerStack = [workerEntry];
+while (workerStack.length) {
+  const file = workerStack.pop();
+  if (workerSeen.has(file)) continue;
+  workerSeen.add(file);
+  const path = relative(ROOT, file).split('\\').join('/');
+  const source = read(file);
+  for (const match of source.matchAll(/(?:import|export)\s+(?:[^'"]*?\sfrom\s*)?['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+    const spec = match[1] || match[2];
+    if (!spec) continue;
+    if (!spec.startsWith('.')) {
+      fail(`worker import: ${path} uses non-relative or Node-only import "${spec}"`);
+      continue;
+    }
+    if (!spec.endsWith('.js')) fail(`worker import: ${path} lacks an explicit .js extension: ${spec}`);
+    const resolved = normalize(join(dirname(file), spec));
+    if (!existsSync(resolved)) {
+      fail(`worker import: ${path} imports missing ${spec}`);
+      continue;
+    }
+    workerStack.push(resolved);
+  }
+}
+notes.push(`worker imports: ${workerSeen.size} modules reachable from src/worker/index.js`);
 
 /* Hard-coded user-facing strings ---------------------------------------- */
 
@@ -162,20 +235,114 @@ for (const file of textFiles) {
     try { host = new URL(url).host; } catch { continue; }
     if (!allowedHosts.includes(host)) fail(`external: ${rel(file)} references ${url}`);
   }
+  if (/fetch\s*\(\s*[`'"](?:https?:)?\/\//.test(source)) {
+    const literal = source.match(/fetch\s*\(\s*[`'"]([^`'"]+)/)?.[1] || '';
+    if (!literal.startsWith('/')) fail(`external: ${rel(file)} fetches a non-relative URL`);
+  }
 }
+
+const workerHosts = new Set(['api.telegram.org', 'apigw.trendyol.com', 'stageapigw.trendyol.com']);
+for (const file of workerFiles) {
+  const path = relative(ROOT, file).split('\\').join('/');
+  const source = read(file);
+  for (const match of source.matchAll(/https?:\/\/[^\s"'<>)]+/g)) {
+    const url = match[0];
+    if (url.includes('${')) continue;
+    let host = '';
+    try { host = new URL(url).host; } catch { continue; }
+    if (!workerHosts.has(host)) fail(`external: ${path} references ${url}`);
+  }
+  if (/[^:]\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(source) && path.endsWith('client.js')) {
+    fail(`external: ${path} must not contain a protocol-relative URL`);
+  }
+}
+
+const clientSource = read(join(SRC, 'worker/marketplaces/client.js'));
+const hostMatch = clientSource.match(/const ALLOWED_HOSTS = new Set\(\[([\s\S]*?)\]\)/);
+const hostList = [...(hostMatch?.[1] || '').matchAll(/'([^']+)'/g)].map((match) => match[1]).sort();
+const expectedHosts = ['apigw.trendyol.com', 'stageapigw.trendyol.com'].sort();
+if (hostList.join('|') !== expectedHosts.join('|')) {
+  fail(`marketplace: host allowlist is ${hostList.join(', ') || 'missing'}`);
+}
+if (!/method:\s*'GET'/.test(clientSource)) fail('marketplace: requests are not pinned to GET');
+if (!/redirect:\s*'manual'/.test(clientSource)) fail('marketplace: redirects are not disabled');
+notes.push('marketplace: GET-only, exact host allowlist, redirects disabled');
 
 /* Referenced assets, imports and precache ------------------------------- */
 
 const index = read(join(PUBLIC, 'index.html'));
 const manifest = JSON.parse(read(join(PUBLIC, 'manifest.webmanifest')));
 const sw = read(join(PUBLIC, 'sw.js'));
-const coreMatch = sw.match(/const CORE = \[([\s\S]*?)\];/);
-if (!coreMatch) fail('sw: could not find CORE precache array');
-const core = [...(coreMatch?.[1] || '').matchAll(/'([^']+)'/g)]
-  .map((match) => match[1])
-  .filter((entry) => entry !== './');
+const core = readCore(sw);
 const coreSet = new Set(core);
 if (coreSet.size !== core.length) fail('sw: duplicate entries in CORE');
+
+const versionMatch = sw.match(/const VERSION = '([^']+)';/);
+if (!versionMatch || !/^\d+\.\d+\.\d+$/.test(versionMatch[1])) {
+  fail('sw: VERSION must be a numeric semver string');
+}
+const buildMatch = sw.match(/const BUILD = '([^']+)';/);
+if (!buildMatch) {
+  fail('sw: BUILD hash is missing');
+} else {
+  try {
+    const expected = computeBuild(core);
+    if (buildMatch[1] !== expected) {
+      fail(`sw: BUILD is stale (${buildMatch[1]} != ${expected}); run npm run sw:hash`);
+    }
+  } catch (error) {
+    fail(error.message);
+  }
+}
+notes.push(`service worker: v${versionMatch?.[1] || '?'} with a verified build hash`);
+
+/* Wrangler configuration -------------------------------------------------- */
+
+const wrangler = read(join(ROOT, 'wrangler.toml'));
+const activeConfig = wrangler.split('\n')
+  .map((line) => line.replace(/\s+#.*$/, '').trim())
+  .filter((line) => line && !line.startsWith('#'))
+  .join('\n');
+if (!/^main\s*=\s*"src\/worker\/index\.js"$/m.test(activeConfig)) fail('wrangler: main Worker entry is missing');
+if (!/^\[assets\]$/m.test(activeConfig)) fail('wrangler: [assets] section is missing');
+if (!/^directory\s*=\s*"\.\/public"$/m.test(activeConfig)) fail('wrangler: assets directory must be ./public');
+if (!/^binding\s*=\s*"ASSETS"$/m.test(activeConfig)) fail('wrangler: ASSETS binding is missing');
+if (!/^run_worker_first\s*=\s*\["\/api\/\*"\]$/m.test(activeConfig)) fail('wrangler: Worker must run first for /api/*');
+if (!/^\[triggers\]$/m.test(activeConfig) || !/^crons\s*=\s*\["\*\/5 \* \* \* \*"\]$/m.test(activeConfig)) {
+  fail('wrangler: five-minute cron trigger is missing');
+}
+if (!/^compatibility_date\s*=\s*"\d{4}-\d{2}-\d{2}"$/m.test(activeConfig)) fail('wrangler: compatibility_date is missing');
+for (const line of activeConfig.split('\n').filter((entry) => /^database_id\s*=/i.test(entry))) {
+  if (/(<|>|placeholder|example|your[-_]|todo|0{8,}|x{4,})/i.test(line)) {
+    fail(`wrangler: placeholder D1 database id: ${line}`);
+  }
+}
+notes.push('wrangler: Worker entry, ASSETS routing, cron and no placeholder D1 id');
+
+/* Migrations -------------------------------------------------------------- */
+
+const migrationFiles = readdirSync(MIGRATIONS).filter((name) => name.endsWith('.sql')).sort();
+if (!migrationFiles.length) fail('migrations: no SQL files found');
+migrationFiles.forEach((name, index) => {
+  const expected = String(index + 1).padStart(4, '0');
+  const match = name.match(/^(\d{4})_[a-z0-9_]+\.sql$/);
+  if (!match) fail(`migrations: ${name} is not named NNNN_name.sql`);
+  else if (match[1] !== expected) fail(`migrations: expected ${expected}_*.sql, found ${name}`);
+});
+try {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  for (const name of migrationFiles) db.exec(read(join(MIGRATIONS, name)));
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
+    .map((row) => row.name);
+  for (const table of ['users', 'sessions', 'stores', 'orders', 'order_lines', 'sync_state', 'notifications']) {
+    if (!tables.includes(table)) fail(`migrations: ${table} was not created`);
+  }
+  db.close();
+  notes.push(`migrations: ${migrationFiles.length} file(s) apply cleanly to an empty database`);
+} catch (error) {
+  fail(`migrations: ${error.message}`);
+}
 
 const localRefs = new Set();
 for (const match of index.matchAll(/(?:href|src)="\.\/([^"]+)"/g)) localRefs.add(match[1]);
@@ -263,5 +430,5 @@ if (problems.length) {
   for (const problem of problems) console.error(`  - ${problem}`);
   process.exitCode = 1;
 } else {
-  console.log('\nAudit passed: i18n, help, glossary, safety, assets, precache and icons.');
+  console.log('\nAudit passed: i18n, live parity, help, glossary, safety, logging, Worker imports, marketplace allowlist, migrations, Wrangler config, assets, precache, service-worker build and icons.');
 }

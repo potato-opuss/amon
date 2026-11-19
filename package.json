@@ -10,6 +10,7 @@
     "check": "node scripts/check.mjs",
     "audit": "node scripts/audit.mjs",
     "secret-scan": "node scripts/secret-scan.mjs",
+    "sw:hash": "node scripts/sw-hash.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "size": "node scripts/size.mjs"
   }

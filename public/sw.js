@@ -1,4 +1,5 @@
-const VERSION = '2.0.0';
+const VERSION = '2.1.1';
+const BUILD = 'sha256:00cd8614c510a1642770e2410fa510fc879b5798f3d10097d0c5e3181ec968b9';
 const CACHE = `amon-static-v${VERSION}`;
 const INDEX = new URL('./index.html', self.location).href;
 
