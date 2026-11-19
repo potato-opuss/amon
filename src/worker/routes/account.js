@@ -70,6 +70,8 @@ export const accountRoutes = [
         statement(env.DB, `DELETE FROM sync_state WHERE store_id IN (${storeScope})`,
           [account.id]),
         statement(env.DB, 'DELETE FROM stores WHERE user_id = ?', [account.id]),
+        statement(env.DB, 'DELETE FROM rate_limits WHERE key = ? OR key = ?',
+          [`connect:user:${account.id}`, `bot:${account.telegram_chat_id}`]),
         statement(env.DB, 'DELETE FROM sessions WHERE user_id = ?', [account.id]),
         statement(env.DB, 'DELETE FROM login_codes WHERE chat_id = ?', [account.telegram_chat_id]),
         statement(env.DB, 'DELETE FROM users WHERE id = ?', [account.id]),

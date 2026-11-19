@@ -9,6 +9,7 @@
     "serve": "node scripts/serve.mjs",
     "check": "node scripts/check.mjs",
     "audit": "node scripts/audit.mjs",
+    "secret-scan": "node scripts/secret-scan.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "size": "node scripts/size.mjs"
   }

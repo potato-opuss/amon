@@ -35,9 +35,8 @@ export async function readJson(request, maxBytes = 16 * 1024) {
     throw new HttpError(415, 'json_required');
   }
   const length = Number(request.headers.get('content-length') || 0);
-  if (length > maxBytes) throw new HttpError(413, 'too_large');
-  const text = await request.text();
-  if (text.length > maxBytes) throw new HttpError(413, 'too_large');
+  if (Number.isFinite(length) && length > maxBytes) throw new HttpError(413, 'too_large');
+  const text = await readCappedText(request, maxBytes);
   if (!text.trim()) throw new HttpError(400, 'invalid_json');
   let parsed;
   try {
@@ -49,6 +48,49 @@ export async function readJson(request, maxBytes = 16 * 1024) {
     throw new HttpError(400, 'invalid_json');
   }
   return parsed;
+}
+
+/**
+ * Read a request body with a hard byte cap. Content-Length is a hint, never a
+ * guarantee, so the stream itself is counted. This prevents a chunked upload
+ * from buffering an unbounded body in Worker memory.
+ */
+export async function readCappedText(request, maxBytes = 16 * 1024) {
+  if (!request.body || typeof request.body.getReader !== 'function') {
+    const text = await request.text();
+    if (new TextEncoder().encode(text).byteLength > maxBytes) {
+      throw new HttpError(413, 'too_large');
+    }
+    return text;
+  }
+  const reader = request.body.getReader();
+  const chunks = [];
+  let received = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      if (received > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new HttpError(413, 'too_large');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // The stream may already be closed or cancelled.
+    }
+  }
+  const bytes = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 export function getCookie(request, name) {

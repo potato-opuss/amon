@@ -17,7 +17,9 @@ async function collect(directory, files = []) {
 const files = [
   ...(await collect(join(ROOT, 'public', 'js'))),
   join(ROOT, 'public', 'sw.js'),
+  ...(await collect(join(ROOT, 'src'))),
   ...(await collect(join(ROOT, 'scripts'))),
+  ...(await collect(join(ROOT, 'tests'))),
 ];
 
 let failures = 0;

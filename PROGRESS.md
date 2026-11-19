@@ -44,6 +44,7 @@ Living project status. Update this after every milestone and before stopping.
 | 2026-11-17 | Hero, charts, states and audit | Sparkline, tracked/loss chips, hero goal, chart gradients/gridlines/labels/tooltips/draw-in, loading skeleton, offline banner, press feedback, toast restyle, `scripts/audit.mjs`, `MANUAL_QA.md`. |
 | 2026-11-19 | Milestone 8 truth check | `node --check` passed on all 116 JS/MJS files under `public/`, `src/`, `scripts/` and `tests/`; `npm test` 179/179; `npm run check` 63 files; `npm run audit` 829 i18n keys, 27 helped inputs, 15 glossary terms, 56 browser modules, 71 precache paths. No failures to fix. |
 | 2026-11-19 | Milestone 8 bundle and config sanity | `wrangler.toml` now declares `main`, the `ASSETS` binding, `run_worker_first = ["/api/*"]` and a five-minute cron, and deliberately has no D1 binding or placeholder id. Added a recursive Worker import test and boot tests proving all feature APIs return `503 backend_not_configured` with no DB/secrets. |
+| 2026-11-19 | Milestone 8 security pass | Byte-capped streamed JSON bodies, account deletion now also removes user-scoped rate-limit rows, `.gitignore` covers `.dev.vars`, `.env*`, `*.pem`, `*.key` and `*.crt`, and `npm run secret-scan` scans the working tree plus full git history. Added tests for Origin/CSRF on every mutating route, credential-free store serialization, exact marketplace host/path allowlists, CSP `connect-src 'self'`, byte limits and SQL-shaped input. |
 
 ## Decisions locked in this phase
 

@@ -2,3 +2,14 @@ node_modules
 .wrangler
 .DS_Store
 *.log
+
+# Local Wrangler secrets and environment files. Never commit these.
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets/
