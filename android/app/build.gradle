@@ -83,7 +83,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "0.1.0"
     }
     signingConfigs {
         debug {
@@ -91,6 +91,16 @@ android {
             storePassword 'android'
             keyAlias 'androiddebugkey'
             keyPassword 'android'
+        }
+    }
+    packagingOptions {
+        jniLibs {
+            // Redmi 15 (ARMv8-A) için genel + v8 yeterli; diğer CPU varyantları
+            // APK'yı gereksiz yere ~80 MB büyütüyor.
+            excludes += [
+                "**/librnllama_jni_v8_2*.so",
+                "**/librnllama_v8_2*.so",
+            ]
         }
     }
     buildTypes {
