@@ -113,8 +113,11 @@ export async function generate({
   await loadModel(path, settings.nCtx);
   if (!context) throw new Error('Model yüklenemedi.');
 
-  const system = settings.systemPrompt?.trim() || DEFAULT_SETTINGS.systemPrompt;
-  const charBudget = Math.max(1400, settings.nCtx * 2);
+  const system = (settings.systemPrompt?.trim() || DEFAULT_SETTINGS.systemPrompt).slice(
+    0,
+    Math.max(500, settings.nCtx * 2),
+  );
+  const charBudget = Math.max(600, settings.nCtx * 2 - system.length);
   let used = 0;
   const recent: ChatMessage[] = [];
   for (let i = history.length - 1; i >= 0; i -= 1) {

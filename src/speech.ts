@@ -54,7 +54,7 @@ export function cleanTranscript(raw: string): string {
     .trim();
 
   // Aynı cümlenin arka arkaya tekrarını tekilleştir (Whisper döngüsü).
-  const parts = text.split(/(?<=[.!?…])\s+/);
+  const parts = text.match(/[^.!?…]+[.!?…]*/g) ?? [text];
   const deduped: {key: string; text: string}[] = [];
   for (const part of parts) {
     const value = part.trim();
@@ -63,7 +63,7 @@ export function cleanTranscript(raw: string): string {
     if (deduped.length > 0 && deduped[deduped.length - 1].key === key) continue;
     deduped.push({key, text: value});
   }
-  text = deduped.map(item => item.text).join(' ').trim();
+  text = deduped.map(item => item.text).join(' ').replace(/\s+/g, ' ').trim();
 
   if (!text) return '';
   if (HALLUCINATIONS.some(pattern => pattern.test(text))) return '';
@@ -197,11 +197,17 @@ export function speak(text: string, rate: number): Promise<void> {
       Math.max(20000, clean.length * 130),
     );
     waiter = {id, resolve, reject, timer};
-    AmonVoice.speak(id, clean, rate).catch(error => {
+    try {
+      AmonVoice.speak(id, clean, rate).catch(error => {
+        finishWaiter(current =>
+          current.reject(error instanceof Error ? error : new Error(String(error))),
+        );
+      });
+    } catch (error) {
       finishWaiter(current =>
         current.reject(error instanceof Error ? error : new Error(String(error))),
       );
-    });
+    }
   });
 }
 

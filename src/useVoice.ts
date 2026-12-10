@@ -297,5 +297,9 @@ export function useVoice({
 }
 
 function AmonVoiceCleanup(path: string): void {
-  AmonVoice.deleteRecording(path).catch(() => undefined);
+  try {
+    AmonVoice.deleteRecording(path).catch(() => undefined);
+  } catch {
+    // Yerel modül yoksa kayıt dosyası önbellekte kalır.
+  }
 }
