@@ -104,14 +104,14 @@ export function ChatScreen({
       let sawToken = false;
       try {
         setLoadingModel(true);
-        await new Promise<void>(resolve => setTimeout(() => resolve(), 60));
-        setLoadingModel(false);
-        setPhase('speaking');
-
         const result = await generate({
           path: modelPath,
           history,
           onToken: streamed => {
+            if (!sawToken) {
+              setLoadingModel(false);
+              setPhase('speaking');
+            }
             sawToken = true;
             updateAssistant(cleanModelText(streamed));
           },

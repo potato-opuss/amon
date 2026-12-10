@@ -46,6 +46,11 @@ sonraki aşamaya geçilmez.
 
 ## APK indirme
 
+En kolay yol: [**Amon 0.1.0 — Aşama 1 sürümü**](../../releases/tag/v0.1.0-phase1)
+sayfasından `amon-0.1.0-phase1-arm64.apk` dosyasını indir.
+
+Alternatif:
+
 1. [Actions](../../actions/workflows/android.yml) sekmesinde en son başarılı
    **Android APK** çalışmasını aç.
 2. **Artifacts** bölümünden `amon-apk-arm64` dosyasını indir.
@@ -85,7 +90,7 @@ sonraki aşamaya geçilmez.
 
 ## Geliştirme
 
-Gereksinimler: Node 22+, JDK 17, Android SDK 37, NDK 28.2, CMake 3.22.
+Gereksinimler: Node 22+, JDK 17, Android SDK 36, NDK 28.2, CMake 3.22.
 
 ```bash
 npm install

@@ -65,6 +65,11 @@ export function Orb({state, size = 168}: Props) {
           useNativeDriver: true,
         }),
         Animated.delay(state === 'speaking' ? 120 : 500),
+        Animated.timing(ripple, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: true,
+        }),
       ]),
     );
 
