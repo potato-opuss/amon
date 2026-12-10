@@ -61,7 +61,7 @@ sonraki aşamaya geçilmez.
 
 ## APK indirme
 
-En kolay yol: [**Amon 0.2.0 — Aşama 2 sürümü**](../../releases/tag/v0.2.0-phase2)
+En kolay yol: [**Amon 0.2.0 — Aşama 2 sürümü**](/potato-opuss/amon/releases/tag/v0.2.0-phase2)
 sayfasından `amon-0.2.0-phase2-arm64.apk` dosyasını indir.
 
 Alternatif:
