@@ -174,7 +174,7 @@ export function SetupScreen({
           <View style={styles.optionText}>
             <Text style={styles.optionTitle}>{WHISPER.label}</Text>
             <Text style={styles.optionDetail}>
-              {WHISPER.detail} · sesli sohbet 2. aşamada açılacak
+              {WHISPER.detail} · sesli sohbet için
             </Text>
             <Text style={styles.optionStatus}>
               {statusLine(whisperState, WHISPER.bytes)}

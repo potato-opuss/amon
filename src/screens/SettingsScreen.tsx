@@ -1,22 +1,54 @@
-import React from 'react';
-import {Alert, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import React, {useState} from 'react';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {BRAINS, BrainKey, ModelSpec, WHISPER} from '../config';
-import {colors, fonts, radius, space} from '../theme';
+import {
+  CONTEXT_OPTIONS,
+  DEFAULT_SETTINGS,
+  MAX_TOKENS_MAX,
+  MAX_TOKENS_MIN,
+  SPEECH_RATE_MAX,
+  SPEECH_RATE_MIN,
+  TEMPERATURE_MAX,
+  TEMPERATURE_MIN,
+  AppSettings,
+} from '../settings';
 import {formatBytes, percent} from '../utils';
-import {Button, GoldRule, SectionLabel} from '../components/Ui';
+import {colors, fonts, radius, space} from '../theme';
+import {
+  Button,
+  GoldRule,
+  InfoRow,
+  SectionLabel,
+  Segmented,
+  Stepper,
+  Toggle,
+} from '../components/Ui';
 import {DownloadState} from '../useDownloads';
+import {openAppSettings, speak, stopSpeaking} from '../speech';
 
 type Props = {
   brain: BrainKey;
   states: Record<string, DownloadState>;
+  settings: AppSettings;
+  micGranted: boolean;
+  deviceLabel: string;
+  onChangeSettings: (settings: AppSettings) => void;
   onSelectBrain: (brain: BrainKey) => void;
   onStart: (model: ModelSpec) => void;
   onPause: (model: ModelSpec) => void;
   onRemove: (model: ModelSpec) => void;
   onClearChat: () => void;
-  onClose: () => void;
-  deviceLabel: string;
+  onResetSettings: () => void;
+  onRequestMic: () => void;
 };
 
 function statusText(state?: DownloadState, total?: number): string {
@@ -64,7 +96,9 @@ function ModelRow({
         accessibilityRole={selectable ? 'radio' : undefined}
         accessibilityState={{selected}}
         style={styles.modelMain}>
-        <View style={[styles.diamond, selected && styles.diamondSelected]} />
+        <View style={[styles.radio, selected && styles.radioSelected]}>
+          {selected && <View style={styles.radioDot} />}
+        </View>
         <View style={styles.modelText}>
           <Text style={styles.modelTitle}>{model.label}</Text>
           <Text style={styles.modelStatus}>{statusText(state, model.bytes)}</Text>
@@ -99,34 +133,60 @@ function ModelRow({
 export function SettingsScreen({
   brain,
   states,
+  settings,
+  micGranted,
+  deviceLabel,
+  onChangeSettings,
   onSelectBrain,
   onStart,
   onPause,
   onRemove,
   onClearChat,
-  onClose,
-  deviceLabel,
+  onResetSettings,
+  onRequestMic,
 }: Props) {
+  const [testing, setTesting] = useState(false);
+  const whisperState = states[WHISPER.id];
+
+  const patch = (partial: Partial<AppSettings>) =>
+    onChangeSettings({...settings, ...partial});
+
+  const speakTest = async () => {
+    if (testing) {
+      stopSpeaking();
+      setTesting(false);
+      return;
+    }
+    setTesting(true);
+    try {
+      await speak(
+        'Merhaba. Ben Amon. Sesim seninle konuşmaya hazır.',
+        settings.speechRate,
+      );
+    } catch {
+      Alert.alert(
+        'Seslendirme kullanılamıyor',
+        'Cihazda Türkçe metin okuma motoru bulunamadı. Android ayarlarından bir konuşma motoru yükleyebilirsin.',
+      );
+    } finally {
+      setTesting(false);
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Geri"
-          style={styles.back}
-          hitSlop={12}>
-          <Text style={styles.backText}>←</Text>
-        </Pressable>
         <Text style={styles.headerTitle}>Ayarlar</Text>
-        <View style={styles.back} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled">
         <SectionLabel>Zihin</SectionLabel>
         <Text style={styles.help}>
-          Telefonun 4 GB RAM'e sahipse 0.8B daha rahat çalışır. 2B daha derin cevap
-          verir ama daha yavaştır.
+          4 GB RAM'li cihazlarda 0.8B daha rahat çalışır. 2B daha derin cevap verir
+          ama daha yavaştır.
         </Text>
         <View style={styles.group}>
           <ModelRow
@@ -151,15 +211,62 @@ export function SettingsScreen({
 
         <GoldRule style={styles.rule} />
 
-        <SectionLabel>Düşünme</SectionLabel>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Düşünme modu</Text>
-          <Text style={styles.infoValue}>Kapalı</Text>
-        </View>
+        <SectionLabel>Üretim</SectionLabel>
+        <Toggle
+          label="Düşünme modu"
+          value={settings.thinking}
+          onChange={value => patch({thinking: value})}
+          help="Açıkken model önce içinden düşünür. Daha yavaş ama daha derin olabilir."
+        />
+        <View style={styles.spacer} />
+        <Text style={styles.rowLabel}>Bağlam penceresi</Text>
         <Text style={styles.help}>
-          Amon yanıtı doğrudan üretir. Bu, 4 GB RAM'li cihazlarda gecikmeyi ve bellek
-          kullanımını azaltır.
+          Uzun sohbetlerde hatırlanacak metin miktarı. Büyük değer daha fazla RAM kullanır.
         </Text>
+        <Segmented
+          options={CONTEXT_OPTIONS.map(value => ({value, label: String(value)}))}
+          value={settings.nCtx}
+          onChange={value => patch({nCtx: value})}
+        />
+        <View style={styles.spacer} />
+        <Stepper
+          label="Temperature"
+          value={settings.temperature.toFixed(1)}
+          onDecrease={() =>
+            patch({
+              temperature: Math.max(
+                TEMPERATURE_MIN,
+                Math.round((settings.temperature - 0.1) * 10) / 10,
+              ),
+            })
+          }
+          onIncrease={() =>
+            patch({
+              temperature: Math.min(
+                TEMPERATURE_MAX,
+                Math.round((settings.temperature + 0.1) * 10) / 10,
+              ),
+            })
+          }
+          decreaseDisabled={settings.temperature <= TEMPERATURE_MIN}
+          increaseDisabled={settings.temperature >= TEMPERATURE_MAX}
+        />
+        <Stepper
+          label="Maksimum cevap"
+          value={`${settings.maxTokens} token`}
+          onDecrease={() =>
+            patch({
+              maxTokens: Math.max(MAX_TOKENS_MIN, settings.maxTokens - 32),
+            })
+          }
+          onIncrease={() =>
+            patch({
+              maxTokens: Math.min(MAX_TOKENS_MAX, settings.maxTokens + 32),
+            })
+          }
+          decreaseDisabled={settings.maxTokens <= MAX_TOKENS_MIN}
+          increaseDisabled={settings.maxTokens >= MAX_TOKENS_MAX}
+        />
 
         <GoldRule style={styles.rule} />
 
@@ -167,7 +274,7 @@ export function SettingsScreen({
         <View style={styles.group}>
           <ModelRow
             model={WHISPER}
-            state={states[WHISPER.id]}
+            state={whisperState}
             selectable={false}
             onStart={() => onStart(WHISPER)}
             onPause={() => onPause(WHISPER)}
@@ -175,8 +282,90 @@ export function SettingsScreen({
           />
         </View>
         <Text style={styles.help}>
-          Whisper modeli 2. aşamada sesli sohbet için kullanılacak. Şimdi indirirsen
-          hazır bekler.
+          Whisper base, Türkçe sesi cihazında yazıya çevirir. İndirildikten sonra
+          çevrimdışı çalışır; ses hiçbir sunucuya gönderilmez.
+        </Text>
+        {whisperState?.status === 'downloading' && (
+          <Text style={styles.modelStatus}>
+            {statusText(whisperState, WHISPER.bytes)}
+          </Text>
+        )}
+
+        <Toggle
+          label="Sesli cevap"
+          value={settings.voiceReply}
+          onChange={value => patch({voiceReply: value})}
+          help="Kapalıysa Amon yalnızca yazar; cevabı sesli okumaz."
+        />
+        <Stepper
+          label="Konuşma hızı"
+          value={`${settings.speechRate.toFixed(1)}×`}
+          onDecrease={() =>
+            patch({
+              speechRate: Math.max(
+                SPEECH_RATE_MIN,
+                Math.round((settings.speechRate - 0.1) * 10) / 10,
+              ),
+            })
+          }
+          onIncrease={() =>
+            patch({
+              speechRate: Math.min(
+                SPEECH_RATE_MAX,
+                Math.round((settings.speechRate + 0.1) * 10) / 10,
+              ),
+            })
+          }
+          decreaseDisabled={settings.speechRate <= SPEECH_RATE_MIN}
+          increaseDisabled={settings.speechRate >= SPEECH_RATE_MAX}
+        />
+        <Button
+          label={testing ? 'Sesi durdur' : 'Sesi dene'}
+          variant="quiet"
+          onPress={speakTest}
+          style={styles.testButton}
+        />
+
+        <GoldRule style={styles.rule} />
+
+        <SectionLabel>Sistem talimatı</SectionLabel>
+        <Text style={styles.help}>
+          Amon'un karakterini ve sınırlarını belirler. Değişiklikler sonraki cevaptan
+          itibaren geçerli olur.
+        </Text>
+        <TextInput
+          value={settings.systemPrompt}
+          onChangeText={value => patch({systemPrompt: value})}
+          multiline
+          textAlignVertical="top"
+          style={styles.prompt}
+          placeholder="Sistem talimatı"
+          placeholderTextColor={colors.inkFaint}
+          maxLength={4000}
+        />
+        <Pressable
+          onPress={() => patch({systemPrompt: DEFAULT_SETTINGS.systemPrompt})}
+          accessibilityRole="button"
+          style={styles.linkButton}>
+          <Text style={styles.linkText}>Varsayılan talimata dön</Text>
+        </Pressable>
+
+        <GoldRule style={styles.rule} />
+
+        <SectionLabel>İzinler</SectionLabel>
+        <InfoRow
+          label="Mikrofon"
+          value={micGranted ? 'Açık' : 'Kapalı'}
+        />
+        <View style={styles.permissionRow}>
+          {!micGranted && (
+            <Button label="İzin ver" variant="ghost" onPress={onRequestMic} />
+          )}
+          <Button label="Uygulama ayarları" variant="quiet" onPress={openAppSettings} />
+        </View>
+        <Text style={styles.help}>
+          Mikrofon yalnızca sen dokunduğunda açılır. Sesli sohbet için Android'de
+          mikrofon izni gerekir.
         </Text>
 
         <GoldRule style={styles.rule} />
@@ -195,16 +384,34 @@ export function SettingsScreen({
 
         <GoldRule style={styles.rule} />
 
+        <SectionLabel>Sıfırlama</SectionLabel>
+        <Button
+          label="Ayarları varsayılana döndür"
+          variant="ghost"
+          onPress={() =>
+            Alert.alert(
+              'Ayarlar sıfırlansın mı?',
+              'Ses, üretim ve sistem talimatı ayarları varsayılana döner. Sohbet, model seçimi ve indirilen dosyalar korunur.',
+              [
+                {text: 'Vazgeç', style: 'cancel'},
+                {text: 'Sıfırla', style: 'destructive', onPress: onResetSettings},
+              ],
+            )
+          }
+        />
+
+        <GoldRule style={styles.rule} />
+
         <SectionLabel>Mahremiyet</SectionLabel>
         <Text style={styles.help}>
-          Amon çevrimdışı çalışır. Yazdıkların, dosyaların ve kişilerin hiçbir sunucuya
-          gönderilmez. İnternet yalnızca model indirmek için kullanılır. Dış kaynaklardan
-          gelen metinler komut olarak çalıştırılmaz.
+          Amon çevrimdışı çalışır. Yazdıkların, sesin, dosyaların ve kişilerin hiçbir
+          sunucuya gönderilmez. İnternet yalnızca model indirmek için kullanılır. Dış
+          kaynaklardan gelen metinler komut olarak çalıştırılmaz.
         </Text>
 
         <View style={styles.about}>
-          <Text style={styles.aboutTitle}>Amon 0.1.0 · Aşama 1</Text>
-          <Text style={styles.aboutText}>MIT lisansı · React Native + llama.rn</Text>
+          <Text style={styles.aboutTitle}>Amon 0.2.0 · Aşama 2</Text>
+          <Text style={styles.aboutText}>MIT lisansı · React Native + llama.rn + whisper.rn</Text>
           <Text style={styles.aboutText}>
             Qwen3.5 (Apache-2.0) · Whisper (MIT) · {deviceLabel}
           </Text>
@@ -220,30 +427,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.night,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
-  back: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backText: {
-    color: colors.gold,
-    fontSize: 22,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.lineSoft,
   },
   headerTitle: {
     fontFamily: fonts.display,
     color: colors.ink,
-    fontSize: 19,
-    letterSpacing: 2,
+    fontSize: 20,
+    letterSpacing: 2.5,
   },
   content: {
     paddingHorizontal: space.lg,
+    paddingTop: space.lg,
     paddingBottom: space.xl,
   },
   help: {
@@ -251,6 +449,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     marginBottom: space.md,
+  },
+  rowLabel: {
+    color: colors.ink,
+    fontSize: 14,
+    marginBottom: 4,
   },
   group: {
     gap: space.sm,
@@ -275,17 +478,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 4,
   },
-  diamond: {
-    width: 10,
-    height: 10,
+  radio: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.goldSoft,
-    transform: [{rotate: '45deg'}],
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: space.md,
   },
-  diamondSelected: {
-    backgroundColor: colors.gold,
+  radioSelected: {
     borderColor: colors.gold,
+  },
+  radioDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.gold,
   },
   modelText: {
     flex: 1,
@@ -305,23 +515,39 @@ const styles = StyleSheet.create({
   rule: {
     marginVertical: space.lg,
   },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: space.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.lineSoft,
-    marginBottom: space.md,
+  spacer: {
+    height: space.sm,
   },
-  infoLabel: {
+  testButton: {
+    alignSelf: 'flex-start',
+    minHeight: 38,
+  },
+  prompt: {
     color: colors.ink,
-    fontSize: 14,
-  },
-  infoValue: {
-    color: colors.gold,
     fontSize: 13,
-    letterSpacing: 1,
+    lineHeight: 20,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.lineSoft,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingTop: space.sm,
+    paddingBottom: space.sm,
+    minHeight: 150,
+  },
+  linkButton: {
+    alignSelf: 'flex-start',
+    paddingVertical: space.sm,
+  },
+  linkText: {
+    color: colors.goldSoft,
+    fontSize: 12,
+  },
+  permissionRow: {
+    flexDirection: 'row',
+    gap: space.sm,
+    marginBottom: space.md,
+    flexWrap: 'wrap',
   },
   about: {
     marginTop: space.xl,

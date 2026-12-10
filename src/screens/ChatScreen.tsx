@@ -11,43 +11,47 @@ import {
   View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {BrainKey, BRAINS, SUGGESTIONS} from '../config';
+import {BRAINS, BrainKey, SUGGESTIONS} from '../config';
 import {cleanModelText, generate, stopGeneration} from '../llm';
+import {AppSettings} from '../settings';
+import {newId, UIMessage} from '../types';
 import {colors, fonts, radius, space} from '../theme';
-import {Brand, GoldRule} from '../components/Ui';
-import {Orb, OrbState} from '../components/Orb';
-
-export type UIMessage = {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-};
+import {Markdown} from '../components/Markdown';
+import {SendIcon, StopIcon} from '../components/Icons';
 
 type Props = {
   brain: BrainKey;
   modelPath: string;
   messages: UIMessage[];
   onChangeMessages: (messages: UIMessage[]) => void;
-  onOpenSettings: () => void;
+  settings: AppSettings;
 };
 
-function newId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function Bubble({message}: {message: UIMessage}) {
+function Bubble({message, streaming}: {message: UIMessage; streaming?: boolean}) {
   const user = message.role === 'user';
-  return (
-    <View style={[styles.row, user ? styles.rowUser : styles.rowAssistant]}>
-      {!user && (
-        <View style={styles.assistantMark}>
-          <View style={styles.assistantDiamond} />
+  if (user) {
+    return (
+      <View style={[styles.row, styles.rowUser]}>
+        <View style={[styles.bubble, styles.bubbleUser]}>
+          <Text style={styles.userText}>{message.content}</Text>
         </View>
-      )}
-      <View style={[styles.bubble, user ? styles.bubbleUser : styles.bubbleAssistant]}>
-        <Text style={[styles.bubbleText, user && styles.bubbleTextUser]}>
-          {message.content}
-        </Text>
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.row, styles.rowAssistant]}>
+      <View style={[styles.bubble, styles.bubbleAssistant]}>
+        <View style={styles.assistantMeta}>
+          <View style={styles.assistantDot} />
+          <Text style={styles.assistantName}>AMON</Text>
+        </View>
+        {message.content.length > 0 ? (
+          <Markdown text={message.content} />
+        ) : (
+          <Text style={styles.thinking}>
+            {streaming ? 'Düşünüyor…' : ' '}
+          </Text>
+        )}
       </View>
     </View>
   );
@@ -58,14 +62,15 @@ export function ChatScreen({
   modelPath,
   messages,
   onChangeMessages,
-  onOpenSettings,
+  settings,
 }: Props) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadingModel, setLoadingModel] = useState(false);
-  const [phase, setPhase] = useState<OrbState>('idle');
   const listRef = useRef<FlatList<UIMessage>>(null);
   const busyRef = useRef(false);
+  const streamTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingText = useRef('');
 
   const scrollToEnd = useCallback(() => {
     requestAnimationFrame(() => listRef.current?.scrollToEnd({animated: true}));
@@ -75,6 +80,25 @@ export function ChatScreen({
     if (messages.length > 0) scrollToEnd();
   }, [messages, scrollToEnd]);
 
+  useEffect(
+    () => () => {
+      if (streamTimer.current) clearTimeout(streamTimer.current);
+      if (busyRef.current) stopGeneration();
+    },
+    [],
+  );
+
+  const flushStream = useCallback(
+    (history: UIMessage[], assistantId: string) => {
+      onChangeMessages([
+        ...history,
+        {id: assistantId, role: 'assistant', content: pendingText.current},
+      ]);
+      scrollToEnd();
+    },
+    [onChangeMessages, scrollToEnd],
+  );
+
   const send = useCallback(
     async (raw: string) => {
       const text = raw.trim();
@@ -83,7 +107,8 @@ export function ChatScreen({
       setInput('');
       busyRef.current = true;
       setBusy(true);
-      setPhase('thinking');
+      setLoadingModel(true);
+      pendingText.current = '';
 
       const userMessage: UIMessage = {id: newId(), role: 'user', content: text};
       const assistantId = newId();
@@ -92,95 +117,88 @@ export function ChatScreen({
         ...history,
         {id: assistantId, role: 'assistant', content: ''},
       ]);
-
-      const updateAssistant = (content: string) => {
-        onChangeMessages([
-          ...history,
-          {id: assistantId, role: 'assistant', content},
-        ]);
-        scrollToEnd();
-      };
+      scrollToEnd();
 
       let sawToken = false;
+      const pushStream = (value: string) => {
+        pendingText.current = value;
+        if (streamTimer.current) return;
+        streamTimer.current = setTimeout(() => {
+          streamTimer.current = null;
+          flushStream(history, assistantId);
+        }, 70);
+      };
+
       try {
-        setLoadingModel(true);
         const result = await generate({
           path: modelPath,
           history,
+          settings,
           onToken: streamed => {
             if (!sawToken) {
+              sawToken = true;
               setLoadingModel(false);
-              setPhase('speaking');
             }
-            sawToken = true;
-            updateAssistant(cleanModelText(streamed));
+            pushStream(cleanModelText(streamed));
           },
         });
 
-        const finalText = result.text || (sawToken ? '' : '');
-        updateAssistant(
-          finalText ||
-            (result.cancelled
-              ? 'Durdum. Hazır olduğunda devam edebiliriz.'
-              : 'Sessiz kaldım. Sorunu biraz farklı söyler misin?'),
-        );
+        if (streamTimer.current) {
+          clearTimeout(streamTimer.current);
+          streamTimer.current = null;
+        }
+        const finalText =
+          result.text ||
+          pendingText.current ||
+          (result.cancelled
+            ? 'Durdum. Hazır olduğunda devam edebiliriz.'
+            : 'Sessiz kaldım. Sorunu biraz farklı söyler misin?');
+        onChangeMessages([
+          ...history,
+          {id: assistantId, role: 'assistant', content: finalText},
+        ]);
       } catch (error) {
+        if (streamTimer.current) {
+          clearTimeout(streamTimer.current);
+          streamTimer.current = null;
+        }
         const message =
           error instanceof Error ? error.message : 'Bilinmeyen bir hata oluştu.';
-        updateAssistant(
-          `Zihnimi yüklerken bir sorun oldu. ${message}\n\nAyarlardan modeli kontrol edebilirsin.`,
-        );
+        onChangeMessages([
+          ...history,
+          {
+            id: assistantId,
+            role: 'assistant',
+            content: `Zihnimi yüklerken bir sorun oldu. ${message}\n\nAyarlardan modeli kontrol edebilirsin.`,
+          },
+        ]);
       } finally {
         setLoadingModel(false);
         setBusy(false);
         busyRef.current = false;
-        setPhase('idle');
         scrollToEnd();
       }
     },
-    [messages, modelPath, onChangeMessages, scrollToEnd],
+    [flushStream, messages, modelPath, onChangeMessages, scrollToEnd, settings],
   );
 
   const stop = useCallback(async () => {
     await stopGeneration();
     busyRef.current = false;
     setBusy(false);
-    setPhase('idle');
   }, []);
 
-  const status = loadingModel
-    ? 'Zihin yükleniyor'
-    : busy
-    ? 'Düşünüyor'
-    : 'Seni dinliyorum';
-
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <View style={styles.headerSide} />
-          <Brand compact />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Ayarlar"
-            onPress={onOpenSettings}
-            style={styles.headerSide}
-            hitSlop={12}>
-            <Text style={styles.settingsIcon}>≡</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.stage}>
-          <Orb state={phase} size={148} />
-          <Text style={styles.status}>{status}</Text>
-          <Text style={styles.modelChip}>
-            {BRAINS[brain].label} · düşünme kapalı
+          <Text style={styles.title}>Sohbet</Text>
+          <Text style={styles.subtitle}>
+            {BRAINS[brain].label} · düşünme {settings.thinking ? 'açık' : 'kapalı'}
           </Text>
         </View>
-
-        <GoldRule style={styles.rule} />
 
         {messages.length === 0 ? (
           <View style={styles.empty}>
@@ -206,12 +224,23 @@ export function ChatScreen({
             style={styles.flex}
             data={messages}
             keyExtractor={item => item.id}
-            renderItem={({item}) => <Bubble message={item} />}
+            renderItem={({item, index}) => (
+              <Bubble
+                message={item}
+                streaming={
+                  busy && index === messages.length - 1 && item.role === 'assistant'
+                }
+              />
+            )}
             contentContainerStyle={styles.list}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             onContentSizeChange={scrollToEnd}
           />
+        )}
+
+        {loadingModel && (
+          <Text style={styles.loading}>Zihin yükleniyor…</Text>
         )}
 
         <View style={styles.inputArea}>
@@ -238,7 +267,11 @@ export function ChatScreen({
                 !busy && !input.trim() && styles.sendDisabled,
                 pressed && styles.pressed,
               ]}>
-              <Text style={styles.sendIcon}>{busy ? '■' : '↑'}</Text>
+              {busy ? (
+                <StopIcon size={18} color={colors.gold} />
+              ) : (
+                <SendIcon size={20} color="#0A0E16" />
+              )}
             </Pressable>
           </View>
           <Text style={styles.disclaimer}>
@@ -259,43 +292,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
-    paddingBottom: space.xs,
+    paddingBottom: space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.lineSoft,
   },
-  headerSide: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
+  title: {
+    color: colors.ink,
+    fontFamily: fonts.display,
+    fontSize: 20,
+    letterSpacing: 2.5,
   },
-  settingsIcon: {
-    color: colors.goldSoft,
-    fontSize: 22,
-    transform: [{rotate: '90deg'}],
-  },
-  stage: {
-    alignItems: 'center',
-    marginTop: -space.sm,
-  },
-  status: {
-    color: colors.inkDim,
-    fontSize: 12,
-    letterSpacing: 2.2,
-    textTransform: 'uppercase',
-    marginTop: -space.sm,
-  },
-  modelChip: {
+  subtitle: {
     color: colors.inkFaint,
     fontSize: 10,
-    letterSpacing: 1.2,
-    marginTop: 6,
-  },
-  rule: {
-    marginTop: space.md,
+    letterSpacing: 0.8,
+    marginTop: 4,
   },
   empty: {
     flex: 1,
@@ -342,7 +355,6 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     marginBottom: space.md,
-    alignItems: 'flex-end',
   },
   rowUser: {
     justifyContent: 'flex-end',
@@ -350,21 +362,8 @@ const styles = StyleSheet.create({
   rowAssistant: {
     justifyContent: 'flex-start',
   },
-  assistantMark: {
-    width: 18,
-    alignItems: 'center',
-    marginRight: 7,
-    marginBottom: 14,
-  },
-  assistantDiamond: {
-    width: 7,
-    height: 7,
-    borderWidth: 1,
-    borderColor: colors.gold,
-    transform: [{rotate: '45deg'}],
-  },
   bubble: {
-    maxWidth: '84%',
+    maxWidth: '88%',
     borderRadius: radius.md,
     paddingHorizontal: 14,
     paddingVertical: 11,
@@ -372,7 +371,7 @@ const styles = StyleSheet.create({
   bubbleUser: {
     backgroundColor: colors.userBubble,
     borderWidth: 1,
-    borderColor: 'rgba(201,169,97,0.18)',
+    borderColor: 'rgba(201,169,97,0.16)',
     borderBottomRightRadius: 5,
   },
   bubbleAssistant: {
@@ -380,14 +379,41 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.lineSoft,
     borderBottomLeftRadius: 5,
+    flexShrink: 1,
   },
-  bubbleText: {
+  userText: {
     color: colors.ink,
     fontSize: 15,
     lineHeight: 22,
   },
-  bubbleTextUser: {
-    color: colors.ink,
+  assistantMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 7,
+  },
+  assistantDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.goldSoft,
+  },
+  assistantName: {
+    color: colors.goldSoft,
+    fontSize: 8.5,
+    letterSpacing: 2.2,
+  },
+  thinking: {
+    color: colors.inkFaint,
+    fontSize: 13,
+    fontStyle: 'italic',
+  },
+  loading: {
+    color: colors.goldSoft,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    textAlign: 'center',
+    paddingBottom: 4,
   },
   inputArea: {
     paddingHorizontal: space.md,
@@ -425,21 +451,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stop: {
-    backgroundColor: 'rgba(201,169,97,0.18)',
+    backgroundColor: 'rgba(201,169,97,0.14)',
     borderWidth: 1,
     borderColor: colors.goldSoft,
   },
   sendDisabled: {
     backgroundColor: 'rgba(201,169,97,0.12)',
-  },
-  sendIcon: {
-    color: '#0A0E16',
-    fontSize: 19,
-    fontWeight: '700',
-    marginTop: -1,
-  },
-  pressed: {
-    opacity: 0.75,
   },
   disclaimer: {
     color: colors.inkFaint,
@@ -447,5 +464,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 7,
     letterSpacing: 0.3,
+  },
+  pressed: {
+    opacity: 0.75,
   },
 });

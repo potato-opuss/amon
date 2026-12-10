@@ -82,8 +82,8 @@ android {
         applicationId "com.amon.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
+        versionCode 2
+        versionName "0.2.0"
     }
     signingConfigs {
         debug {
@@ -100,7 +100,12 @@ android {
             excludes += [
                 "**/librnllama_jni_v8_2*.so",
                 "**/librnllama_v8_2*.so",
+                // Qualcomm Hexagon NPU varyantı bu cihazda kullanılmıyor.
+                "**/librnwhisper_v8fp16_va_2_hexagon.so",
             ]
+        }
+        resources {
+            excludes += ["rnwhisper-hexagon/**"]
         }
     }
     buildTypes {

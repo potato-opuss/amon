@@ -7,7 +7,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class AmonPackage : ReactPackage {
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
-        listOf(AmonModule(reactContext))
+        listOf(AmonModule(reactContext), AmonVoiceModule(reactContext))
 
     override fun createViewManagers(
         reactContext: ReactApplicationContext

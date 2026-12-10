@@ -1,288 +1,239 @@
 import React, {useEffect, useRef} from 'react';
 import {Animated, Easing, StyleSheet, View} from 'react-native';
+import Svg, {
+  Circle,
+  Defs,
+  Ellipse,
+  RadialGradient,
+  Stop,
+} from 'react-native-svg';
 import {colors} from '../theme';
 
-export type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'loading';
+export type OrbState = 'idle' | 'listening' | 'transcribing' | 'thinking' | 'speaking';
 
 type Props = {
   state: OrbState;
   size?: number;
+  level?: number;
 };
 
-const timing: Record<OrbState, number> = {
-  idle: 5200,
-  listening: 2600,
-  thinking: 1700,
-  speaking: 1100,
-  loading: 3000,
+const breathDuration: Record<OrbState, number> = {
+  idle: 5600,
+  listening: 2400,
+  transcribing: 1500,
+  thinking: 2200,
+  speaking: 1200,
 };
 
-export function Orb({state, size = 168}: Props) {
+const stateStyle: Record<
+  OrbState,
+  {rim: string; glow: number; tint: number; highlight: number}
+> = {
+  idle: {
+    rim: 'rgba(201,169,97,0.16)',
+    glow: 0.16,
+    tint: 0.05,
+    highlight: 0.09,
+  },
+  listening: {
+    rim: 'rgba(201,169,97,0.5)',
+    glow: 0.4,
+    tint: 0.16,
+    highlight: 0.14,
+  },
+  transcribing: {
+    rim: 'rgba(201,169,97,0.34)',
+    glow: 0.28,
+    tint: 0.1,
+    highlight: 0.11,
+  },
+  thinking: {
+    rim: 'rgba(201,169,97,0.28)',
+    glow: 0.24,
+    tint: 0.09,
+    highlight: 0.1,
+  },
+  speaking: {
+    rim: 'rgba(201,169,97,0.44)',
+    glow: 0.36,
+    tint: 0.15,
+    highlight: 0.16,
+  },
+};
+
+export function Orb({state, size = 236, level = 0}: Props) {
   const breath = useRef(new Animated.Value(0)).current;
-  const orbit = useRef(new Animated.Value(0)).current;
-  const ripple = useRef(new Animated.Value(0)).current;
+  const amp = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     breath.stopAnimation();
-    orbit.stopAnimation();
-    ripple.stopAnimation();
     breath.setValue(0);
-    orbit.setValue(0);
-    ripple.setValue(0);
-
-    const breathLoop = Animated.loop(
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(breath, {
           toValue: 1,
-          duration: timing[state],
+          duration: breathDuration[state],
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(breath, {
           toValue: 0,
-          duration: timing[state],
+          duration: breathDuration[state],
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
       ]),
     );
+    loop.start();
+    return () => loop.stop();
+  }, [breath, state]);
 
-    const orbitLoop = Animated.loop(
-      Animated.timing(orbit, {
-        toValue: 1,
-        duration: state === 'idle' ? 24000 : state === 'thinking' ? 7000 : 12000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      }),
-    );
+  useEffect(() => {
+    Animated.timing(amp, {
+      toValue: Math.max(0, Math.min(1, level)),
+      duration: 140,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [amp, level]);
 
-    const rippleLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(ripple, {
-          toValue: 1,
-          duration: state === 'speaking' ? 2200 : 3600,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.delay(state === 'speaking' ? 120 : 500),
-        Animated.timing(ripple, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
+  const palette = stateStyle[state];
+  const breathScale = breath.interpolate({
+    inputRange: [0, 1],
+    outputRange: state === 'idle' ? [1, 1.035] : [0.985, 1.055],
+  });
+  const ampScale = amp.interpolate({inputRange: [0, 1], outputRange: [1, 1.07]});
+  const scale = Animated.add(breathScale, Animated.subtract(ampScale, 1));
 
-    breathLoop.start();
-    orbitLoop.start();
-    if (state === 'speaking' || state === 'listening' || state === 'thinking') {
-      rippleLoop.start();
-    }
-
-    return () => {
-      breathLoop.stop();
-      orbitLoop.stop();
-      rippleLoop.stop();
-    };
-  }, [breath, orbit, ripple, state]);
-
-  const coreScale = breath.interpolate({
+  const glowOpacity = breath.interpolate({
     inputRange: [0, 1],
-    outputRange: state === 'idle' ? [1, 1.045] : state === 'thinking' ? [0.985, 1.06] : [1, 1.08],
+    outputRange: [palette.glow * 0.72, palette.glow],
   });
-  const haloOpacity = breath.interpolate({
+  const rimOpacity = breath.interpolate({
     inputRange: [0, 1],
-    outputRange: state === 'idle' ? [0.16, 0.28] : [0.24, 0.42],
+    outputRange: [0.7, 1],
   });
-  const ringScale = breath.interpolate({
+  const highlightOpacity = breath.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.97, 1.1],
+    outputRange: [palette.highlight * 0.8, palette.highlight],
   });
-  const ringOpacity = breath.interpolate({
+  const tintOpacity = breath.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.16, 0.34],
-  });
-  const rippleScale = ripple.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.55],
-  });
-  const rippleOpacity = ripple.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.28, 0],
-  });
-  const rotation = orbit.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
-  const rotationReverse = orbit.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['360deg', '0deg'],
+    outputRange: [palette.tint * 0.7, palette.tint],
   });
 
-  const core = size * 0.64;
-  const outer = size;
+  const wrapSize = size * 1.34;
+  const inset = (wrapSize - size) / 2;
+  const layer = {position: 'absolute' as const, top: inset, left: inset};
+  const inner = {width: size, height: size};
 
   return (
-    <View style={[styles.stage, {width: size * 1.55, height: size * 1.55}]}>
+    <View style={[styles.wrap, {width: wrapSize, height: wrapSize}]}>
       <Animated.View
         style={[
-          styles.halo,
-          {
-            width: size * 1.35,
-            height: size * 1.35,
-            borderRadius: (size * 1.35) / 2,
-            opacity: haloOpacity,
-            transform: [{scale: ringScale}],
-          },
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.ripple,
-          {
-            width: outer,
-            height: outer,
-            borderRadius: outer / 2,
-            opacity: rippleOpacity,
-            transform: [{scale: rippleScale}],
-          },
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.ring,
-          {
-            width: size * 1.16,
-            height: size * 1.16,
-            borderRadius: (size * 1.16) / 2,
-            opacity: ringOpacity,
-            transform: [{scale: ringScale}],
-          },
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.orbit,
-          {
-            width: outer,
-            height: outer,
-            transform: [{rotate: rotation}],
-          },
+          StyleSheet.absoluteFill,
+          {opacity: glowOpacity, transform: [{scale}]},
         ]}>
-        <View style={styles.orbitDot} />
+        <Svg width="100%" height="100%" viewBox="0 0 240 240">
+          <Defs>
+            <RadialGradient id="amonGlow" cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={colors.gold} stopOpacity="0.5" />
+              <Stop offset="42%" stopColor={colors.gold} stopOpacity="0.14" />
+              <Stop offset="100%" stopColor={colors.gold} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Circle cx="120" cy="120" r="118" fill="url(#amonGlow)" />
+        </Svg>
       </Animated.View>
-      <Animated.View
-        style={[
-          styles.orbit,
-          {
-            width: size * 0.9,
-            height: size * 0.9,
-            transform: [{rotate: rotationReverse}],
-          },
-        ]}>
-        <View style={[styles.orbitDot, styles.orbitDotSmall]} />
+
+      <Animated.View style={[inner, {transform: [{scale}]}]}>
+        <Svg width={size} height={size} viewBox="0 0 240 240">
+          <Defs>
+            <RadialGradient
+              id="amonSphere"
+              cx="40%"
+              cy="34%"
+              r="86%"
+              fx="34%"
+              fy="28%">
+              <Stop offset="0%" stopColor="#38557A" />
+              <Stop offset="26%" stopColor="#1B314E" />
+              <Stop offset="56%" stopColor="#0C1929" />
+              <Stop offset="82%" stopColor="#050B15" />
+              <Stop offset="100%" stopColor="#02050A" />
+            </RadialGradient>
+            <RadialGradient id="amonShade" cx="72%" cy="76%" r="78%">
+              <Stop offset="0%" stopColor="#000000" stopOpacity="0" />
+              <Stop offset="58%" stopColor="#000000" stopOpacity="0.05" />
+              <Stop offset="100%" stopColor="#000000" stopOpacity="0.62" />
+            </RadialGradient>
+          </Defs>
+
+          <Circle cx="120" cy="120" r="92" fill="url(#amonSphere)" />
+          <Circle cx="120" cy="120" r="92" fill="url(#amonShade)" />
+          <Ellipse
+            cx="96"
+            cy="82"
+            rx="34"
+            ry="20"
+            fill="#FFFFFF"
+            opacity="0.07"
+            transform="rotate(-28 96 82)"
+          />
+        </Svg>
       </Animated.View>
 
       <Animated.View
-        style={[
-          styles.core,
-          {
-            width: core,
-            height: core,
-            borderRadius: core / 2,
-            transform: [{scale: coreScale}],
-          },
-        ]}>
-        <View
-          style={[
-            styles.coreGlow,
-            {
-              width: core * 0.78,
-              height: core * 0.78,
-              borderRadius: (core * 0.78) / 2,
-            },
-          ]}
-        />
-        <View style={styles.eyeLine} />
-        <View style={styles.eyeDot} />
+        pointerEvents="none"
+        style={[layer, inner, {opacity: rimOpacity}]}>
+        <Svg width={size} height={size} viewBox="0 0 240 240">
+          <Circle
+            cx="120"
+            cy="120"
+            r="92"
+            fill="none"
+            stroke={palette.rim}
+            strokeWidth="1"
+          />
+        </Svg>
       </Animated.View>
 
-      <View style={styles.horizon} pointerEvents="none" />
+      <Animated.View
+        pointerEvents="none"
+        style={[layer, inner, {opacity: tintOpacity}]}>
+        <Svg width={size} height={size} viewBox="0 0 240 240">
+          <Defs>
+            <RadialGradient id="amonInner" cx="36%" cy="30%" r="64%">
+              <Stop offset="0%" stopColor="#E8D5A8" stopOpacity="0.9" />
+              <Stop offset="60%" stopColor={colors.gold} stopOpacity="0.2" />
+              <Stop offset="100%" stopColor={colors.gold} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Circle cx="120" cy="120" r="92" fill="url(#amonInner)" />
+        </Svg>
+      </Animated.View>
+
+      <Animated.View
+        pointerEvents="none"
+        style={[layer, inner, {opacity: highlightOpacity}]}>
+        <Svg width={size} height={size} viewBox="0 0 240 240">
+          <Ellipse
+            cx="96"
+            cy="81"
+            rx="33"
+            ry="18"
+            fill="#EADFC6"
+            transform="rotate(-30 96 81)"
+          />
+        </Svg>
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stage: {
+  wrap: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  halo: {
-    position: 'absolute',
-    backgroundColor: colors.gold,
-  },
-  ripple: {
-    position: 'absolute',
-    borderWidth: 1,
-    borderColor: colors.gold,
-  },
-  ring: {
-    position: 'absolute',
-    borderWidth: 1,
-    borderColor: colors.gold,
-  },
-  orbit: {
-    position: 'absolute',
-    alignItems: 'center',
-  },
-  orbitDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    marginTop: -2,
-    backgroundColor: colors.gold,
-    opacity: 0.85,
-  },
-  orbitDotSmall: {
-    width: 2.5,
-    height: 2.5,
-    borderRadius: 2,
-    opacity: 0.45,
-  },
-  core: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0A1424',
-    borderWidth: 1,
-    borderColor: 'rgba(201,169,97,0.42)',
-    shadowColor: colors.gold,
-    shadowOpacity: 0.35,
-    shadowRadius: 24,
-    shadowOffset: {width: 0, height: 0},
-    elevation: 12,
-  },
-  coreGlow: {
-    position: 'absolute',
-    backgroundColor: 'rgba(201,169,97,0.055)',
-  },
-  eyeLine: {
-    width: 34,
-    height: 1,
-    backgroundColor: 'rgba(201,169,97,0.35)',
-  },
-  eyeDot: {
-    position: 'absolute',
-    width: 3,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: colors.gold,
-    opacity: 0.8,
-  },
-  horizon: {
-    position: 'absolute',
-    bottom: 8,
-    width: '62%',
-    height: 1,
-    backgroundColor: 'rgba(201,169,97,0.12)',
   },
 });

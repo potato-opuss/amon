@@ -1,6 +1,6 @@
 {
   "name": "amon",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Amon — Türkçe, çevrimdışı, sesli kişisel asistan",
   "scripts": {
@@ -13,7 +13,9 @@
     "llama.rn": "0.13.0-rc.13",
     "react": "19.3.0",
     "react-native": "0.89.0",
-    "react-native-safe-area-context": "^5.5.2"
+    "react-native-safe-area-context": "^5.5.2",
+    "react-native-svg": "^15.16.2",
+    "whisper.rn": "0.8.0-rc.4"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

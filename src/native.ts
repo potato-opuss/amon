@@ -7,6 +7,12 @@ export type DownloadProgress = {
   total: number;
 };
 
+export type RecordingResult = {
+  path: string;
+  durationMs: number;
+  hadSpeech: boolean;
+};
+
 type AmonNativeType = {
   modelPath(fileName: string): Promise<{path: string; bytes: number}>;
   downloadModel(id: string, url: string, fileName: string): Promise<string>;
@@ -23,13 +29,32 @@ type AmonNativeType = {
   }>;
 };
 
+type AmonVoiceType = {
+  startRecording(): Promise<RecordingResult>;
+  stopRecording(): void;
+  cancelRecording(): void;
+  deleteRecording(path: string): Promise<boolean>;
+  speak(id: string, text: string, rate: number): Promise<boolean>;
+  stopSpeaking(): void;
+  isSpeaking(): Promise<boolean>;
+  openAppSettings(): void;
+};
+
 const native = NativeModules.AmonNative as AmonNativeType | undefined;
+const voice = NativeModules.AmonVoice as AmonVoiceType | undefined;
 
 function required(): AmonNativeType {
   if (!native) {
     throw new Error('Amon yerel modülü yüklenemedi. Derlemeyi kontrol edin.');
   }
   return native;
+}
+
+function requiredVoice(): AmonVoiceType {
+  if (!voice) {
+    throw new Error('Amon ses modülü yüklenemedi. Derlemeyi kontrol edin.');
+  }
+  return voice;
 }
 
 export const AmonNative = {
@@ -55,10 +80,38 @@ export const AmonNative = {
   },
 };
 
+export const AmonVoice = {
+  startRecording: (): Promise<RecordingResult> => requiredVoice().startRecording(),
+  stopRecording: () => requiredVoice().stopRecording(),
+  cancelRecording: () => requiredVoice().cancelRecording(),
+  deleteRecording: (path: string) => requiredVoice().deleteRecording(path),
+  speak: (id: string, text: string, rate: number) =>
+    requiredVoice().speak(id, text, rate),
+  stopSpeaking: () => requiredVoice().stopSpeaking(),
+  isSpeaking: () => requiredVoice().isSpeaking(),
+  openAppSettings: () => requiredVoice().openAppSettings(),
+};
+
 export function onDownloadProgress(
   callback: (progress: DownloadProgress) => void,
 ): {remove: () => void} {
   return DeviceEventEmitter.addListener('AmonDownloadProgress', callback);
+}
+
+export function onAmplitude(
+  callback: (event: {level: number; recording: boolean}) => void,
+): {remove: () => void} {
+  return DeviceEventEmitter.addListener('AmonAmplitude', callback);
+}
+
+export function onSpeechEvent(
+  callback: (event: {
+    id: string;
+    type: 'start' | 'done' | 'error';
+    error?: string;
+  }) => void,
+): {remove: () => void} {
+  return DeviceEventEmitter.addListener('AmonSpeech', callback);
 }
 
 export async function readJson<T>(key: string, fallback: T): Promise<T> {

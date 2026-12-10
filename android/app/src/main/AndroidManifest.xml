@@ -3,6 +3,14 @@
     <!-- Yalnızca model indirmek için. Sohbet tamamen cihazda çalışır. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Sesli sohbet: kayıt cihazda kalır, hiçbir yere gönderilmez. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
       android:name=".MainApplication"

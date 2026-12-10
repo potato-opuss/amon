@@ -2,9 +2,10 @@
 
 Telefonunda yaşayan, çevrimdışı, Türkçe sesli kişisel asistan.
 
-Amon; sesini duyan, düşünen ve seninle konuşan bir asistan olmak üzere tasarlandı.
-Zihni ve kulağı cihazında çalışır: yazdıkların, dosyaların ve kişilerin hiçbir
-sunucuya gönderilmez. İnternet yalnızca model dosyalarını indirmek için kullanılır.
+Amon; sesini duyan, tamamen cihazında düşünen ve seninle Türkçe konuşan bir
+asistandır. Zihni ve kulağı telefonunda çalışır: yazdıkların, sesin, dosyaların ve
+kişilerin hiçbir sunucuya gönderilmez. İnternet yalnızca model dosyalarını indirmek
+için kullanılır.
 
 - **Lisans:** MIT
 - **Platform:** Android (Redmi 15 / 4 GB RAM hedefi)
@@ -18,8 +19,8 @@ sunucuya gönderilmez. İnternet yalnızca model dosyalarını indirmek için ku
 
 | Aşama | Kapsam | Durum |
 | --- | --- | --- |
-| 1 | Arayüz + model indirme + yazılı sohbet | **Tamamlandı — test bekliyor** |
-| 2 | Sesli sohbet (Whisper + Türkçe TTS) | Planlandı |
+| 1 | Arayüz + model indirme + yazılı sohbet | **Tamamlandı** |
+| 2 | Sekmeli arayüz + sesli sohbet (Whisper + Türkçe TTS) | **Tamamlandı — test bekliyor** |
 | 3 | Alarm, uygulama açma, dosya arama | Planlandı |
 | 4 | Alttan açılan asistan paneli | Planlandı |
 | 5 | "Amon" ile uyandırma (Vosk) | Planlandı |
@@ -39,15 +40,29 @@ sonraki aşamaya geçilmez.
 - Düşünme kapalı (`enable_thinking: false`).
 - Tamamen çevrimdışı yazılı sohbet, akış halinde yanıt, durdurma.
 - Sohbet ve ayarlar cihazda saklanır.
-- Whisper base modeli indirilebilir (sesli sohbet aşama 2'de bağlanacak).
+- Whisper base modeli indirilebilir (aşama 2 için hazır bekler).
 - GitHub Actions ile `arm64-v8a` APK üretimi.
+
+### Aşama 2'de olanlar
+
+- Üç sekme: **Amon** (tam ekran küre + mikrofon), **Sohbet**, **Ayarlar**.
+- Tek parça, derinlikli küre; halka/yörünge yığını ve neon yok. Ses seviyesine tepki verir.
+- Sesli sohbet: Whisper base (Türkçe) → Qwen → Android Türkçe TTS.
+- Sessizlikte kayıt kendiliğinden biter; duyulan metin ekranda görünür.
+- Durumlar: **Hazır / Dinliyorum / Çeviriyorum / Düşünüyorum / Konuşuyorum**.
+- Konuşmayı ve üretimi durdurma; mikrofon izni reddedilirse ayarlara yönlendirme.
+- Whisper ile beyin **asla aynı anda bellekte tutulmaz**.
+- Markdown desteği: başlık, liste, kod, kalın/italik.
+- Genişletilmiş ayarlar: model, düşünme, bağlam, temperature, maksimum cevap,
+  sistem talimatı, konuşma hızı, sesli cevap, izin durumu, varsayılana dön.
+- Daha düşük temperature, tekrar cezası ve doğru sohbet şablonu ile kısa Türkçe cevaplar.
 
 ---
 
 ## APK indirme
 
-En kolay yol: [**Amon 0.1.0 — Aşama 1 sürümü**](../../releases/tag/v0.1.0-phase1)
-sayfasından `amon-0.1.0-phase1-arm64.apk` dosyasını indir.
+En kolay yol: [**Amon 0.2.0 — Aşama 2 sürümü**](../../releases/tag/v0.2.0-phase2)
+sayfasından `amon-0.2.0-phase2-arm64.apk` dosyasını indir.
 
 Alternatif:
 
@@ -70,7 +85,8 @@ Alternatif:
 - Bildirim, dosya veya web'den gelen metin **komut sayılmaz**; yalnızca veridir.
 - Silme, mesaj gönderme ve arama gibi işlemler her zaman açık onay ister.
 - Net komutlar kodla yakalanır; gerisi modele bırakılır.
-- Whisper ve beyin **aynı anda bellekte tutulmaz** (aşama 2'de uygulanacak).
+- Whisper ve beyin **aynı anda bellekte tutulmaz**; ses çevrilirken beyin, cevap
+  üretilirken Whisper bellekten bırakılır.
 - Her izin, istenmeden önce ne işe yaradığı açıklanarak istenir.
 
 ---
@@ -100,21 +116,34 @@ cd android && ./gradlew assembleRelease
 
 APK: `android/app/build/outputs/apk/release/app-release.apk`
 
-Yerel derlemede llama.cpp kaynaktan derlenir (`rnllamaBuildFromSource=true`);
-yalnızca `arm64-v8a` üretilir. İlk derleme uzun sürer, sonrakiler önbellekten
+Yerel derlemede llama.rn ve whisper.rn'in önceden derlenmiş JNI
+kütüphanelerini indir:
+
+```bash
+node node_modules/llama.rn/install/download-native-artifacts.js
+node node_modules/whisper.rn/install/download-native-artifacts.js
+```
+
+Yalnızca `arm64-v8a` üretilir. İlk derleme uzun sürer, sonrakiler önbellekten
 hızlanır.
 
 ### Yapı
 
 ```
-App.tsx                     Akış: kurulum → sohbet / ayarlar
-src/config.ts               Modeller, URL'ler, sistem istemi
-src/native.ts               Kotlin köprüsü (indirme, ayarlar, cihaz)
+App.tsx                     Akış, sekmeler, ayarlar, sesli sohbet orkestrasyonu
+src/config.ts               Modeller, URL'ler, varsayılan sistem istemi
+src/settings.ts             Ayarlar tipi, varsayılanlar, doğrulama
+src/native.ts               Kotlin köprüsü (indirme, ayarlar, cihaz, ses)
 src/useDownloads.ts         Duraklatılabilir indirme durumu
-src/llm.ts                  llama.rn oturumu, düşünmesiz üretim
-src/components/Orb.tsx      Nefes alan küre
-src/screens/                Setup, Chat, Settings
+src/useVoice.ts             Dinle → çevir → düşün → konuş akışı
+src/llm.ts                  llama.rn oturumu, sohbet şablonu, üretim
+src/speech.ts               whisper.rn çeviri, TTS, mikrofon izni
+src/components/Orb.tsx      Derinlikli, nefes alan küre
+src/components/Markdown.tsx Hafif Markdown görüntüleyici
+src/components/TabBar.tsx   Koyu alt gezinme çubuğu
+src/screens/                Home (Amon), Chat, Settings, Setup
 android/.../AmonModule.kt   OkHttp ile Range destekli indirici
+android/.../AmonVoiceModule.kt  16 kHz kayıt, sessizlikte otomatik bitiş, TTS
 ```
 
 ### İzin yol haritası
@@ -139,6 +168,7 @@ Aşama 3+ için istenecek izinler ve gerekçeleri:
 
 ## Test
 
+Aşama 2 test adımları: [docs/PHASE2.md](docs/PHASE2.md)  
 Aşama 1 test adımları: [docs/PHASE1.md](docs/PHASE1.md)
 
 ## Katkı
